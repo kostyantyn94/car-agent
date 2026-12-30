@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { numbers, sentences } from './checks.js';
+import { sentences, unknownNumbers } from './checks.js';
 import { bookingText, carLine, describeSearch, summaryLine } from './render.js';
 
 // Остаточна відповідь користувачу. Модель пише лише зв'язний текст, а факти додає код:
@@ -20,19 +20,22 @@ export function composeAnswer({ list, details, summaries, booking, lastSearch },
   }
 
   const facts = [...listFacts, ...(details.length ? [detailFacts(details)] : []), ...(summaries.length ? [summaryFacts(summaries)] : [])];
-  const comment = (listCars.length ? withoutList(modelText) : withoutTables(modelText, facts)) || defaultComment(shown);
+  const comment = commentFor(modelText, { shown, facts, isOnlyList: facts.length === listFacts.length });
   return {
     text: [comment, ...facts].filter(Boolean).join('\n\n'),
-    contextText: comment || facts.join('\n\n'),
+    contextText: [comment || facts.join('\n\n'), shown?.advice].filter(Boolean).join(' '),
     cars: unique([...listCars, ...details]),
   };
 }
 
 const unique = (cars) => [...new Map(cars.map((car) => [car.id, car])).values()];
 
-function defaultComment(list) {
-  if (!list) return '';
-  return list.cars.length ? 'Ось що знайшлося.' : 'За цими умовами нічого не знайдено.';
+// Що лишається від тексту моделі поруч із фактами, які друкує код.
+function commentFor(modelText, { shown, facts, isOnlyList }) {
+  if (shown?.cars.length) return withoutList(modelText, isOnlyList && shown.filters) || 'Ось що знайшлося.';
+  if (!shown || !isOnlyList) return withoutTables(modelText, facts);
+  // Порожня видача — найзручніше місце для вигадок («Porsche є від $8 900»), тому тут говорить лише код.
+  return shown.total ? 'Більше авто за цими умовами немає.' : 'За цими умовами нічого не знайдено.';
 }
 
 const detailFacts = (cars) =>
@@ -46,7 +49,6 @@ function searchFacts({ cars, total, uncertain, filters, sort, first, advice }) {
   const shown = cars.length > 0 && cars.length < total ? `, показано ${range}` : '';
   return [
     cars.map((car, i) => `${i + 1}. ${carLine(car)}`).join('\n'),
-    total > 0 && cars.length === 0 ? 'Більше авто за цими умовами немає.' : '',
     `Умови пошуку: ${describeSearch(filters, sort)}. Знайдено: ${total}${shown}.`,
     advice,
     uncertain ? `Ще ${uncertain} авто не показано: пробіг не вказано або він суперечливий.` : '',
@@ -54,7 +56,6 @@ function searchFacts({ cars, total, uncertain, filters, sort, first, advice }) {
 }
 
 // Перелік авто від моделі прибираємо: інакше користувач побачить два списки, а номери в них можуть не збігтися.
-// Перелік — це рядки списку, речення з «перший», «другий» або текст, у якому більше двох цін.
 const LIST_LINE = /^\s*(\||(\*{0,2}\d+[.)]\*{0,2}|\d\uFE0F?\u20E3|[-–—*•])\s)/u;
 const HEADING = /:[\s*_]*$/; // «Інші варіанти:» прибираємо разом із переліком
 const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’]ят)(ий|ій|а|я|у|ю|е|є)(?!\p{L})/iu;
@@ -62,14 +63,15 @@ const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’]я
 // Таблиця моделі повторює факти, які код друкує нижче.
 const withoutTables = (text, facts) => (facts.length ? text.replace(/^[ \t]*\|.*\n?/gm, '').trim() : text);
 
-function withoutList(text) {
-  const prices = (s) => numbers(s).filter((n) => n.unit === 'money' || n.unit === 'amount').length;
-  const isListing = prices(text) > 2;
-  const isItem = (line) => LIST_LINE.test(line) || (isListing && prices(line) > 0);
+// filters — якщо відповідь складається лише зі списку. Тоді й речення з цінами, пробігами та роками зайві:
+// «найдешевший за $12 700» модель каже про 5 показаних авто, хоча знайдено 31. Числа з умов пошуку лишаємо.
+function withoutList(text, filters) {
+  const isItem = (line) => LIST_LINE.test(line);
+  const hasCarFacts = (sentence) => filters && unknownNumbers(sentence, [JSON.stringify(filters)]).length > 0;
   return text
     .split('\n')
     .filter((line, i, lines) => !isItem(line) && !(HEADING.test(line) && isItem(lines.slice(i + 1).find((l) => l.trim()) ?? '')))
-    .map((line) => sentences(line).filter((sentence) => !ORDINAL.test(sentence)).join(' '))
+    .map((line) => sentences(line).filter((sentence) => !ORDINAL.test(sentence) && !hasCarFacts(sentence)).join(' '))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

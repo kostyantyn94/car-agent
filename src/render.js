@@ -54,7 +54,7 @@ const CONDITION = {
 
 export function emptyAdvice(filters, { withoutOne, cheapest, models, modelExists }) {
   const brand = filters.brand && brandLabel(filters.brand);
-  if (brand && !models.length) return `Марки ${brand} серед оголошень немає. Найдешевше авто інших марок коштує ${price(cheapest)}.`;
+  if (brand && !models.length) return `Марки ${brand} серед оголошень немає. Найдешевше авто інших марок коштує ${price(cheapest)}. Щоб шукати серед них, напишіть «будь-яка марка».`;
   if (brand && !modelExists) return `Моделі ${displayModel(filters.model)} серед оголошень ${brand} немає. Є: ${models.join(', ')}.`;
   const options = Object.entries(withoutOne).map(([key, n]) => `${CONDITION[key]} — ${n}`);
   return options.length

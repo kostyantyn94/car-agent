@@ -81,8 +81,11 @@ export function numbers(text) {
   });
 }
 
+// «Близько $18 000» замість 17 900, «майже 240 тис. км» замість 239 000. Але не 219 000 замість 221 000.
+const isRounded = (value, exact) =>
+  Math.abs(exact - value) <= exact * 0.03 && [1000, 5000, 10_000].some((step) => value === Math.round(exact / step) * step);
+
 // Числа, яких немає ні в джерелах, ні серед різниць між показаними авто.
-// Округлення до тисячі («близько $18 000») допускаємо в межах 3 %.
 export function unknownNumbers(text, sources, cars = []) {
   const known = sources.flatMap(numbers).map((n) => ({ value: n.value, unit: n.unit === 'year' ? 'year' : 'any' }));
   for (const a of cars) {
@@ -94,7 +97,7 @@ export function unknownNumbers(text, sources, cars = []) {
     known.some((k) => {
       if (unit === 'year' || k.unit === 'year') return unit === k.unit && value === k.value;
       if (k.unit !== 'any' && unit !== 'amount' && unit !== k.unit) return false;
-      return value === k.value || (value % 1000 === 0 && Math.abs(k.value - value) <= k.value * 0.03);
+      return value === k.value || isRounded(value, k.value);
     });
 
   // Запитання не перевіряємо: «Пошукати до $25 000?» — це пропозиція, а не факт про авто.

@@ -68,7 +68,7 @@ test('порожня видача пояснює, яку умову послаб
     await advice({ brand: 'bmw', model: 'x5', year_from: 2015, price_to: 20000 }),
     'Скільки авто знайдеться, якщо прибрати одну умову: марка — 21, модель — 1, рік від — 4, ціна до — 1.',
   );
-  assert.equal(await advice({ brand: 'porsche', model: '911', price_to: 5000 }), 'Марки Porsche серед оголошень немає. Найдешевше авто інших марок коштує $8 900.');
+  assert.equal(await advice({ brand: 'porsche', model: '911', price_to: 5000 }), 'Марки Porsche серед оголошень немає. Найдешевше авто інших марок коштує $8 900. Щоб шукати серед них, напишіть «будь-яка марка».');
   assert.equal(await advice({ brand: 'bmw', model: 'x7' }), 'Моделі X7 серед оголошень BMW немає. Є: 520, X5, X5 (F15).');
   assert.equal(await advice({ fuel: 'electric', price_to: 5000, year_from: 2021 }), 'Щоб щось знайти, треба послабити кілька умов одразу.');
 });

@@ -105,9 +105,24 @@ test('список авто друкує код: порядок у тексті 
     const { text } = (await chat.send('BMW X5 у Києві')).body.message;
     assert.match(text, /^\*\*Зверніть увагу:\*\* фільтра за містом немає\.\n2\.0 TDI серед них немає\.\n\n1\. BMW X5 \(F15\)/, list);
   }
-  // Коли нічого не знайшлося, другого списку немає, тому поради моделі лишаємо.
-  llm.script(call(['search_cars', { clear_filters: ['all'], brand: 'Porsche' }]), say('Porsche немає. Можна:\n- змінити марку\n- додати бюджет'));
-  assert.match((await chat.send('Porsche')).body.message.text, /^Porsche немає\. Можна:\n- змінити марку\n- додати бюджет\n\nУмови пошуку: Porsche; /);
+});
+
+// Обидві фрази справді написала gpt-oss-20b: числа в них є в даних, а твердження хибні.
+test('поруч зі списком модель не називає цін і пробігів, а про порожню видачу говорить лише код', async () => {
+  const chat = await app.newChat();
+  llm.script(call(['search_cars', { price_to: 20000 }]), say('Є 31 авто до 20 тисяч. Найдешевше — Nissan Leaf за $12 700. Уточнити марку?'));
+  assert.match((await chat.send('Авто до 20 тисяч')).body.message.text, /^Є 31 авто до 20 тисяч\. Уточнити марку\?\n\n1\. /);
+  llm.script(call(['search_cars', { brand: 'Porsche', model: '911', price_to: 5000 }]), say('Оголошення цієї марки починаються від $8 900.'));
+  assert.equal((await chat.send('Знайди Porsche 911 до 5 тисяч')).body.message.text, `За цими умовами нічого не знайдено.
+
+Умови пошуку: Porsche 911, ціна до $5 000; спершу новіші. Знайдено: 0.
+
+Марки Porsche серед оголошень немає. Найдешевше авто інших марок коштує $8 900. Щоб шукати серед них, напишіть «будь-яка марка».`);
+  llm.script(say('Яка марка вас цікавить?'));
+  await chat.send('А що є?');
+  assert.match(llm.requests[0].messages.at(-2).content, /нічого не знайдено\. Марки Porsche серед оголошень немає/); // модель пам'ятає чому
+  llm.script(call(['search_cars', { price_to: 5000 }]), say('Шукаю серед усіх.')); // порада працює, навіть якщо модель забула clear_filters
+  assert.deepEqual((await chat.send('Будь-яка марка')).body.filters, { price_to: 5000 });
 });
 
 test('«перший» і «третій» беруться зі збереженої видачі', async () => {
