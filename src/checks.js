@@ -8,7 +8,7 @@ const SEARCH_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)
 const hasPhone = (text) => (text.match(PHONE_LIKE) ?? []).some(normalizePhone);
 
 // Повертає, що не так: код для трейсу, пояснення для моделі й текст на випадок, якщо вона не виправиться.
-export function findProblem(text, { turn, userText, toolCalls, firstTry }) {
+export function findProblem(text, { turn, toolCalls, firstTry }) {
   if (!text || NOT_FOR_HUMANS.test(text)) {
     return {
       code: 'unusable_answer',
@@ -20,7 +20,7 @@ export function findProblem(text, { turn, userText, toolCalls, firstTry }) {
   // Про заявку говорить лише код. Модель, яка сама просить підтвердити чи звітує про створення, вводить в оману.
   // Якщо в повідомленні є телефон, а оформити заявку модель навіть не пробувала, теж перепитуємо її (один раз).
   const tried = toolCalls.some((call) => call.name === 'create_viewing_request');
-  if (claimsBooking(text, turn) || (firstTry && !tried && hasPhone(userText))) {
+  if (claimsBooking(text, turn) || (firstTry && !tried && hasPhone(turn.userText))) {
     return {
       code: 'booking_without_tool',
       message: 'Цим повідомленням заявку не створено. Якщо користувач хоче на огляд і відомі авто й телефон, виклич create_viewing_request: підтвердження він запитає сам. Якщо чогось бракує, попроси лише це.',
@@ -43,17 +43,20 @@ export function findProblem(text, { turn, userText, toolCalls, firstTry }) {
   return null;
 }
 
+// Крапка в «2013 р. з пробігом» речення не закінчує.
+export const sentences = (text) => text.split(/(?<=[.!?…])\s+(?=[^\p{Ll}\d])|\n/u);
+
 const ASKS_TO_CONFIRM = /підтвердіть|підтверди(?!\p{L})|підтверджуєте|(?<!після (?:вашого )?)підтвердження|менеджер/iu;
 const ABOUT_BOOKING = /заявк|огляд|осмотр|(?<!\p{L})(ви|вас|вы)(?!\p{L})/iu;
-// «створено», «оформив», «записані». Але не «створити» й «оформлення»: це ще не звіт про зроблене.
+// «створено», «оформив», «записані», «створюю». Але не «створити», «оформлю», «оформлення»: це ще не звіт про зроблене.
 const DONE =
-  /(?<!\p{L})(?!\p{L}*(?:ти|ть|ння)(?!\p{L}))(створ|оформ|прийнят(?!н)|прийня[вл]|принят|надісла|відправ|передан|записа|зареєстр|заплан|заброн|підтвердж|созда|готова(?!\p{L}))/iu;
+  /(?<!\p{L})((створ|оформ|прийня(?!тн)|принят|надісла|відправ|переда(?!ч)|записа|зареєстр|заплан|заброн|підтвердж|созда)\p{L}*?(в|ла|но|на|ні|ны|ний|то|та|юю)|записую|готова)(?!\p{L})/iu;
 const NOT_YET = /(?<!\p{L})(не|буде|щоб|якщо|після)(?!\p{L})/iu;
 
 // «Заявку створено», «ви записані на огляд», «підтвердіть запис». Але не «заявку ще не створено».
 export function claimsBooking(text, { pending, requests }) {
   if (!pending && !requests.length && hasPhone(text)) return true; // модель переказує заявку, якої немає
-  return text.split(/[.!?\n]/).some((s) => ASKS_TO_CONFIRM.test(s) || (ABOUT_BOOKING.test(s) && DONE.test(s) && !NOT_YET.test(s)));
+  return sentences(text).some((s) => ASKS_TO_CONFIRM.test(s) || (ABOUT_BOOKING.test(s) && DONE.test(s) && !NOT_YET.test(s)));
 }
 
 // Числа, які можна звірити з даними: «$17 900», «17,9 тис.», «214 000 км», «3.0 л», «258 к.с.», «2013».
@@ -91,7 +94,7 @@ export function unknownNumbers(text, sources, cars = []) {
     });
 
   // Запитання не перевіряємо: «Пошукати до $25 000?» — це пропозиція, а не факт про авто.
-  const statements = text.split(/(?<=[.!?])\s+|\n/).filter((s) => !s.trim().endsWith('?')).join('\n');
+  const statements = sentences(text).filter((s) => !s.trim().endsWith('?')).join('\n');
   return numbers(statements.replace(PHONE_LIKE, (match) => (normalizePhone(match) ? '' : match)))
     .filter((n) => n.unit && !(n.unit === 'km' && n.value < 1000) && !isKnown(n)) // «6 л на 100 км»: 100 км — не пробіг
     .map((n) => n.raw);

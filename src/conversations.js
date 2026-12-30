@@ -38,7 +38,6 @@ export function createMessageHandler({ pool, lockPool, cars, llm, config }) {
       const { turn, history } = await loadTurn(pool, cars, { id, text, seenTurnId, historyMessages: config.agent.historyMessages });
       const answer = await runAgent({
         llm, cars, turn, history,
-        userText: text,
         trace: createTrace(pool, id, messageId),
         maxSteps: config.agent.maxSteps,
         deadline: Date.now() + config.agent.turnTimeoutMs,
@@ -102,6 +101,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
   return {
     history: history.rows.reverse(),
     turn: {
+      userText: text,
       filters: conversation.filters,
       lastSearch: conversation.last_search,
       lastCars,

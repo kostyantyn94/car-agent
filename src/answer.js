@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { numbers } from './checks.js';
+import { numbers, sentences } from './checks.js';
 import { bookingText, carLine, describeSearch } from './render.js';
 
 // Остаточна відповідь користувачу. Модель пише лише зв'язний текст, а факти додає код:
@@ -64,7 +64,7 @@ function withoutList(text) {
   return text
     .split('\n')
     .filter((line) => !LIST_LINE.test(line) && !(isListing && prices(line)))
-    .map((line) => line.split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter((sentence) => !ORDINAL.test(sentence)).join(' '))
+    .map((line) => sentences(line).filter((sentence) => !ORDINAL.test(sentence)).join(' '))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

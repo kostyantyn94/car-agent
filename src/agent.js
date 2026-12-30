@@ -11,8 +11,8 @@ const MAX_ANSWER_CHARS = 4000;
 
 // Один хід агента: від повідомлення користувача до відповіді. Модель вирішує, що викликати.
 // Код виконує виклики, рахує кроки, перевіряє фінальний текст і додає до нього факти.
-export async function runAgent({ llm, cars, trace, turn, history, userText, maxSteps, deadline }) {
-  const messages = buildMessages(describeState(turn), history, userText);
+export async function runAgent({ llm, cars, trace, turn, history, maxSteps, deadline }) {
+  const messages = buildMessages(describeState(turn), history, turn.userText);
   const toolCalls = [];
   let badAnswers = 0;
   let fallback;
@@ -55,7 +55,7 @@ export async function runAgent({ llm, cars, trace, turn, history, userText, maxS
       continue;
     }
 
-    const problem = findProblem(reply.text, { turn, userText, toolCalls, firstTry: badAnswers === 0 });
+    const problem = findProblem(reply.text, { turn, toolCalls, firstTry: badAnswers === 0 });
     if (!problem) return composeAnswer(turn, reply.text);
 
     await trace.guard(problem.code, { text: reply.text, message: problem.message });
