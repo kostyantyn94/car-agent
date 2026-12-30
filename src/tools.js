@@ -5,7 +5,7 @@ import { ToolError } from './errors.js';
 import { cancelledByUser, FILTER_KEYS, mergeFilters, notAsked } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
-import { emptyAdvice, mileage } from './render.js';
+import { comparison, emptyAdvice, mileage } from './render.js';
 
 const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
 const FUEL_ALIASES = new Map(Object.entries({
@@ -161,7 +161,11 @@ const handlers = {
     const car = await resolveCar(args, turn, cars);
     if (car.status !== 'active') throw new ToolError('car_sold', `Авто ${car.id} (${car.brand} ${car.model}, ${car.year}) уже продане.`);
     turn.details = [...turn.details.filter((c) => c.id !== car.id), car];
-    return { ...forModel(car), seller_description: car.description };
+    return {
+      ...forModel(car),
+      seller_description: car.description,
+      ...(turn.details.length > 1 && { comparison: comparison(turn.details) }), // сама модель часто плутає, хто дешевший
+    };
   },
 
   async get_model_summary(args, turn, cars) {

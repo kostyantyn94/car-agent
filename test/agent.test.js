@@ -48,6 +48,8 @@ test('порівняння рахує код, переліки моделі до
   );
   const { body } = await chat.send('Порівняй перший і третій');
   assert.deepEqual(body.cars.map((car) => car.id), [102, 103]);
+  const [first, second] = (await chat.steps()).filter((s) => s.name === 'get_car').map((s) => s.output.comparison);
+  assert.deepEqual([first, second.slice(0, 35)], [undefined, 'Найдешевше: BMW X5, 2012 ($15 400).']); // модель отримує висновок готовим
   assert.match(body.message.text, /^Якщо важливий бюджет, беріть старіше авто\.\n\nДані з оголошення:\n• BMW X5 \(F15\), 2014/);
   assert.match(body.message.text, /\n\nНайдешевше: BMW X5, 2012 \(\$15 400\)\. Найновіше: BMW X5 \(F15\), 2014\. Найменший пробіг: BMW X5 \(F15\), 2014 \(187 000 км\)\.$/);
 
