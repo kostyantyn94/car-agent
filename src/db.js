@@ -32,7 +32,7 @@ export async function initDatabase(pool) {
   const cars = JSON.parse(await readFile(new URL('../data/cars.json', import.meta.url), 'utf8'));
 
   await transaction(pool, async (db) => {
-    // Два екземпляри, що стартують одночасно, не повинні заважати один одному.
+    // Якщо одночасно стартують два екземпляри, схему створює один, другий чекає.
     await db.query("SELECT pg_advisory_xact_lock(hashtext('car-agent-init'))");
     await db.query(schema);
     for (const row of cars.map(toCarRow)) {

@@ -4,8 +4,12 @@ import { createPool, initDatabase } from './db.js';
 import { createLlm } from './llm.js';
 
 const pool = createPool(config.databaseUrl, { max: 10 });
-// Окремий пул для замків: інакше хід, що тримає замок, міг би не дочекатися з'єднання для своїх запитів.
-const lockPool = createPool(config.databaseUrl, { max: config.maxActiveTurns, connectionTimeoutMillis: 10_000 });
+// Окремий пул для замків: інакше повідомлення із замком могло б не дочекатися з'єднання для своїх запитів.
+const lockPool = createPool(config.databaseUrl, {
+  max: config.maxActiveTurns,
+  connectionTimeoutMillis: 10_000,
+  lock_timeout: config.lockWaitMs,
+});
 
 const count = await initDatabase(pool);
 if (!config.llm.apiKey || !config.llm.model) {

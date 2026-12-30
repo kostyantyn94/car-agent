@@ -44,7 +44,10 @@ export function brandKey(input) {
   return brandByAlias.get(value) ?? value;
 }
 
-export const brandLabel = (key) => BRANDS[key]?.label ?? key;
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export const isKnownBrand = (key) => Object.hasOwn(BRANDS, key);
+export const brandLabel = (key) => BRANDS[key]?.label ?? capitalize(key);
 
 // Назва моделі для стану фільтрів: «CR-V» → «cr-v», «Х5» → «x5».
 export function modelName(input) {
@@ -64,12 +67,16 @@ export function modelName(input) {
 // Ключ для порівняння: дефіс і пробіл рівнозначні.
 export const modelKey = (input) => modelName(input).replace(/[-\s]+/g, ' ').trim();
 
-// Напис для показу: латиниця, якщо продавець написав кирилицею; інакше його власний варіант.
-export function modelLabel(raw) {
-  const key = modelKey(raw);
-  if (/[а-яіїєґ]/i.test(raw)) return key.replace(/^[a-z]/, (c) => c.toUpperCase());
-  return raw === raw.toLowerCase() ? raw.toUpperCase() : raw;
-}
+// Назва для показу: «x5» → «X5», «cr-v» → «CR-V», «a6 allroad» → «A6 Allroad».
+export const displayModel = (name) =>
+  name
+    .split(/([\s-])/)
+    .map((token) => (/\d/.test(token) || token.length <= 2 ? token.toUpperCase() : capitalize(token)))
+    .join('');
+
+// Власне написання продавця лишаємо, якщо воно латиницею і не суцільно малими літерами.
+export const modelLabel = (raw) =>
+  /[а-яіїєґ]/i.test(raw) || raw === raw.toLowerCase() ? displayModel(modelName(raw)) : raw;
 
 export function normalizePhone(input) {
   const raw = String(input ?? '').trim();

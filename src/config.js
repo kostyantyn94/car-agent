@@ -9,10 +9,8 @@ const num = (name, fallback) => {
 export const config = {
   port: num('PORT', 3000),
   databaseUrl: process.env.DATABASE_URL || 'postgres://cars:cars@localhost:5433/cars',
-  // Скільки повідомлень обробляємо одночасно: кожне тримає одне з'єднання із замком діалогу.
-  maxActiveTurns: num('MAX_ACTIVE_TURNS', 30),
-  // Скільки друге повідомлення чекає, поки агент закінчить перше.
-  lockWaitMs: num('LOCK_WAIT_MS', 60_000),
+  maxActiveTurns: num('MAX_ACTIVE_TURNS', 30), // скільки повідомлень обробляємо одночасно
+  lockWaitMs: num('LOCK_WAIT_MS', 60_000), // скільки друге повідомлення чекає на перше
   llm: {
     baseUrl: (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
     apiKey: process.env.LLM_API_KEY || '',
@@ -23,7 +21,7 @@ export const config = {
   },
   agent: {
     maxSteps: num('AGENT_MAX_STEPS', 6),
-    turnTimeoutMs: num('AGENT_TURN_TIMEOUT_MS', 45_000),
+    turnTimeoutMs: num('AGENT_TURN_TIMEOUT_MS', 40_000), // дві повні спроби, якщо провайдер мовчить
     historyMessages: num('AGENT_HISTORY_MESSAGES', 8),
   },
 };

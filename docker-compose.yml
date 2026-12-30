@@ -22,7 +22,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment: &app-env
+    environment:
       DATABASE_URL: postgres://cars:cars@db:5432/cars
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -30,7 +30,7 @@ services:
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-20000}
       LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
       AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-6}
-      AGENT_TURN_TIMEOUT_MS: ${AGENT_TURN_TIMEOUT_MS:-45000}
+      AGENT_TURN_TIMEOUT_MS: ${AGENT_TURN_TIMEOUT_MS:-40000}
       AGENT_HISTORY_MESSAGES: ${AGENT_HISTORY_MESSAGES:-8}
     ports:
       - "${PORT:-3000}:3000"

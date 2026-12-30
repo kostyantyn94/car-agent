@@ -1,55 +1,48 @@
-// Тексти, у яких не можна помилитися: список авто, підтвердження та результат заявки.
+import { brandLabel, displayModel } from './normalize.js';
+
+// Тексти, у яких не можна помилитися: характеристики авто, умови пошуку, усе про заявку.
 // Їх складає код із даних БД, а не модель.
 
 const FUEL = { petrol: 'бензин', diesel: 'дизель', hybrid: 'гібрид', electric: 'електро' };
-const group = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
+const GEARBOX = { automatic: 'автомат', manual: 'механіка' };
 
+const group = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 export const price = (n) => `$${group(n)}`;
 export const carName = (car) => `${car.brand} ${car.model}, ${car.year}`;
 
 export function mileage(car) {
   if (car.mileage_claimed_km) {
-    return `пробіг суперечливий: ${group(car.mileage_km)} км у полі, ${group(car.mileage_claimed_km)} км в описі`;
+    return `пробіг суперечливий (${group(car.mileage_km)} км у полі, ${group(car.mileage_claimed_km)} км в описі)`;
   }
   return car.mileage_km == null ? 'пробіг не вказано' : `${group(car.mileage_km)} км`;
 }
 
-export function carList(cars) {
-  return cars
-    .map((c, i) => {
-      const engine = [c.engine_l && `${c.engine_l.toFixed(1)} л`, FUEL[c.fuel] ?? c.fuel].filter(Boolean).join(' ');
-      return `${i + 1}. ${carName(c)} — ${[price(c.price_usd), mileage(c), engine, c.city].filter(Boolean).join(', ')}`;
-    })
-    .join('\n');
+export function carLine(car) {
+  const engine = [FUEL[car.fuel] ?? car.fuel, car.engine_l && `${car.engine_l.toFixed(1)} л`].filter(Boolean).join(' ');
+  const facts = [price(car.price_usd), mileage(car), engine, GEARBOX[car.transmission] ?? car.transmission, car.city];
+  return `${carName(car)} — ${facts.filter(Boolean).join(', ')}`;
 }
 
-// Якщо показуємо список самі, рядки списку від моделі прибираємо: інакше буде два списки.
-export const withoutModelList = (text) =>
-  text
-    .split('\n')
-    .filter((line) => !/^\s*(\d+[.)]|[-*•|])\s*\S/.test(line))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+const range = (label, from, to, format = String) =>
+  from || to ? [label, from && `від ${format(from)}`, to && `до ${format(to)}`].filter(Boolean).join(' ') : null;
 
-// Про суперечливий або відсутній пробіг користувач дізнається, навіть якщо модель про це забула.
-export function missingWarnings(text, cars) {
-  const digits = text.replace(/(\d)[\s\u00a0\u202f.,](?=\d{3})/g, '$1');
-  return cars
-    .filter((c) => {
-      if (c.mileage_claimed_km) {
-        const both = [c.mileage_km, c.mileage_claimed_km];
-        return !both.every((km) => digits.includes(String(km)) || digits.includes(`${km / 1000} тис`));
-      }
-      return c.mileage_km == null && !/пробіг/i.test(text);
-    })
-    .map((c) => `Зверніть увагу: ${carName(c)} — ${mileage(c)}.`);
+export function describeFilters(f) {
+  const parts = [
+    [f.brand && brandLabel(f.brand), f.model && displayModel(f.model)].filter(Boolean).join(' '),
+    range('рік', f.year_from, f.year_to),
+    range('ціна', f.price_from, f.price_to, price),
+    range('пробіг', null, f.mileage_to, (n) => `${group(n)} км`),
+    FUEL[f.fuel],
+  ].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'без обмежень';
 }
+
+const booking = ({ car, phone }) => `Авто: ${carName(car)}, ${price(car.price_usd)} (id ${car.id})\nТелефон: ${phone}`;
 
 export const bookingText = {
-  confirm: ({ car, phone }) =>
-    `Перевірте заявку на огляд:\nАвто: ${carName(car)}, ${price(car.price_usd)} (id ${car.id})\nТелефон: ${phone}\n\nСтворити заявку? Напишіть «Так, підтверджую».`,
-  created: ({ car, phone }) =>
-    `Заявку на огляд створено.\nАвто: ${carName(car)}, ${price(car.price_usd)} (id ${car.id})\nТелефон: ${phone}`,
-  exists: ({ car, phone }) => `Така заявка вже є: ${carName(car)} (id ${car.id}), телефон ${phone}. Другу не створюю.`,
+  confirm: (b) =>
+    `Перевірте заявку на огляд.\n${booking(b)}\n\nСтворити її? Напишіть «Так, підтверджую».${b.more ? '\nОформлюю по одній заявці: про наступне авто напишіть після цієї.' : ''}`,
+  created: (b) => `Заявку на огляд створено.\n${booking(b)}`,
+  exists: (b) => `Така заявка вже є, другу не створюю.\n${booking(b)}`,
+  sold: ({ car }) => `${carName(car)} (id ${car.id}) уже продано, заявку на це авто створити не можна.`,
 };

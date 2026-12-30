@@ -19,11 +19,11 @@ CREATE TABLE IF NOT EXISTS cars (
 CREATE INDEX IF NOT EXISTS cars_search_idx ON cars (brand_key, price_usd) WHERE status = 'active';
 
 CREATE TABLE IF NOT EXISTS conversations (
-  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  filters      jsonb NOT NULL DEFAULT '{}',
-  last_results integer[] NOT NULL DEFAULT '{}',  -- id авто в тому порядку, у якому їх бачив користувач
-  pending      jsonb,                            -- заявка, що чекає підтвердження: {car_id, phone, turn_id}
-  created_at   timestamptz NOT NULL DEFAULT now()
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  filters     jsonb NOT NULL DEFAULT '{}',
+  last_search jsonb,                         -- остання видача, яку бачив користувач: {ids, sort, page}
+  pending     jsonb,                         -- заявка, що чекає підтвердження: {car_id, phone, turn_id}
+  created_at  timestamptz NOT NULL DEFAULT now()
 );
 
 -- Один рядок = одне успішно оброблене повідомлення користувача.
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS turns (
   user_text       text NOT NULL,
   idempotency_key text,
   response        jsonb NOT NULL,
-  delivered       boolean NOT NULL DEFAULT false,
+  delivered       boolean NOT NULL DEFAULT true, -- false: клієнт розірвав з'єднання до відповіді
   created_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (conversation_id, idempotency_key)
 );

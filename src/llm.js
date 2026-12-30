@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ApiError } from './errors.js';
+import { parseJson } from './json.js';
 
 // Модель відповіла, але відповідь непридатна. Це не збій провайдера: агент обробляє її сам.
 export class MalformedResponse extends Error {}
@@ -15,7 +16,7 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
       headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(body),
       // Сигнал діє і під час читання тіла, а не лише до заголовків.
-      signal: AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, timeLeft))),
+      signal: AbortSignal.timeout(Math.min(timeoutMs, timeLeft)),
     });
     const raw = await res.text();
     if (!res.ok) {
@@ -28,7 +29,7 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
     }
     let data;
     try {
-      data = JSON.parse(raw);
+      data = parseJson(raw);
     } catch {
       throw new MalformedResponse(`не JSON: ${raw.slice(0, 200)}`);
     }
@@ -49,6 +50,7 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
 
       for (let n = 1; ; n += 1) {
         const startedAt = Date.now();
+        if (startedAt >= deadline) throw toApiError({ name: 'TimeoutError' });
         try {
           const result = await attempt(body, deadline - startedAt);
           await onAttempt({ ...result, durationMs: Date.now() - startedAt });
