@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { after, before, test } from 'node:test';
+import { ApiError } from '../src/errors.js';
+import { call, createTestDatabase, fakeLlm, forever, ids, say, startApp } from './helpers.js';
+
+let db;
+let app;
+const llm = fakeLlm();
+before(async () => {
+  db = await createTestDatabase();
+  app = await startApp(db, llm, { lockWaitMs: 1500 });
+});
+after(async () => {
+  await app.close();
+  await db.close();
+});
+
+const slow = (ms, reply) => async () => {
+  await sleep(ms);
+  return reply;
+};
+const texts = async (chat) => (await chat.messages()).map((m) => m.text);
+
+test('та сама копія, поки перша обробляється: одна відповідь на обидві', async () => {
+  const chat = await app.newChat();
+  llm.script(slow(200, say('Яке авто шукаєте?')));
+  const [a, b] = await Promise.all([chat.send('Привіт'), chat.send('Привіт')]);
+  assert.deepEqual(a.body, b.body);
+  assert.equal([a, b].filter((r) => r.headers.get('idempotent-replay') === 'true').length, 1);
+  assert.equal((await chat.messages()).length, 2);
+});
+
+test('клієнт розірвав з\'єднання й повторив: отримує готову відповідь, модель вдруге не викликаємо', async () => {
+  for (const pause of [0, 400]) { // повтор до і після того, як перша обробка закінчилася
+    const chat = await app.newChat();
+    llm.script(slow(200, say('Яке авто шукаєте?')));
+    await assert.rejects(chat.send('Привіт', { signal: AbortSignal.timeout(80) }));
+    await sleep(pause);
+    const retry = await chat.send('Привіт');
+    assert.equal(retry.body.message.text, 'Яке авто шукаєте?');
+    assert.equal(retry.headers.get('idempotent-replay'), 'true');
+    assert.equal(llm.requests.length, 1);
+    assert.equal((await chat.messages()).length, 2);
+    // Відповідь дійшла, тому ще одне «Привіт» — уже нове повідомлення.
+    llm.script(say('І знову вітаю!'));
+    assert.equal((await chat.send('Привіт')).body.message.text, 'І знову вітаю!');
+  }
+});
+
+test('однакове повідомлення після отриманої відповіді не губиться', async () => {
+  const chat = await app.newChat();
+  llm.script(call(['search_cars', {}]), say('Ось перші.'));
+  const first = await chat.send('покажи ще');
+  llm.script(call(['search_cars', { show_more: true }]), say('Ось наступні.'));
+  const second = await chat.send('покажи ще');
+  assert.equal(second.headers.get('idempotent-replay'), null);
+  assert.notDeepEqual(ids(first), ids(second));
+  assert.equal((await chat.messages()).length, 4);
+});
+
+test('Idempotency-Key: той самий ключ повторює відповідь, інший — нове повідомлення', async () => {
+  const chat = await app.newChat();
+  const withKey = (key) => ({ headers: { 'idempotency-key': key } });
+  llm.script(say('Раз.'), say('Два.'));
+  const a = await chat.send('Привіт', withKey('k1'));
+  assert.deepEqual((await chat.send('Привіт', withKey('k1'))).body, a.body);
+  assert.equal((await chat.send('Привіт', withKey('k2'))).body.message.text, 'Два.');
+  const reused = await chat.send('Інше', withKey('k1'));
+  assert.deepEqual([reused.status, reused.body.error.code], [422, 'idempotency_key_reused']);
+});
+
+test('два різні повідомлення одночасно: обробляємо по черзі, жодне не губиться', async () => {
+  const chat = await app.newChat();
+  // Відповідь залежить від повідомлення, бо порядок наперед невідомий.
+  llm.script(forever(async ({ messages }) => {
+    await sleep(50);
+    if (messages.at(-1).role === 'tool') return say('Готово.');
+    return call(['search_cars', messages.at(-1).content.includes('BMW') ? { brand: 'BMW' } : { price_to: 20000 }]);
+  }));
+  const results = await Promise.all([chat.send('Лише BMW'), chat.send('До 20 тисяч')]);
+  assert.deepEqual(results.map((r) => r.status), [200, 200]);
+  // Друге повідомлення бачить фільтри першого.
+  assert.ok(results.some((r) => r.body.filters.brand === 'bmw' && r.body.filters.price_to === 20000));
+  const roles = (await chat.messages()).map((m) => m.role);
+  assert.deepEqual(roles, ['user', 'assistant', 'user', 'assistant']);
+});
+
+test('різні діалоги не чекають один на одного', async () => {
+  const chats = await Promise.all(Array.from({ length: 8 }, () => app.newChat()));
+  llm.script(forever(slow(200, say('Вітаю!'))));
+  const startedAt = Date.now();
+  await Promise.all(chats.map((chat) => chat.send('Привіт')));
+  assert.ok(Date.now() - startedAt < 1000, `${Date.now() - startedAt} мс`);
+});
+
+test('попереднє повідомлення обробляється надто довго: 409, а не вічне очікування', async () => {
+  const chat = await app.newChat();
+  llm.script(slow(2200, say('Нарешті.')));
+  const first = chat.send('Привіт');
+  await sleep(100);
+  const second = await chat.send('Агов');
+  assert.deepEqual([second.status, second.body.error.code], [409, 'conversation_busy']);
+  assert.equal((await first).status, 200);
+});
+
+test('збій провайдера: клієнт бачить код, стан не змінюється, повтор працює', async () => {
+  const chat = await app.newChat();
+  llm.script(call(['search_cars', { brand: 'BMW' }]), () => { throw new ApiError(503, 'llm_unavailable', 'Недоступний', { retryAfter: 10 }); });
+  const failed = await chat.send('Знайди BMW');
+  assert.deepEqual([failed.status, failed.body.error.code, failed.headers.get('retry-after')], [503, 'llm_unavailable', '10']);
+  assert.deepEqual(await chat.messages(), []);
+  assert.equal((await chat.steps()).length, 2); // але в трейсі видно, що встигли зробити
+
+  llm.script(call(['search_cars', { price_to: 20000 }]), say('Готово.'));
+  assert.deepEqual((await chat.send('До 20 тисяч')).body.filters, { price_to: 20000 }); // BMW зі збійного ходу не лишився
+});
+
+test('діалог на 200 повідомлень: контекст не росте, стан не губиться', async () => {
+  const chat = await app.newChat();
+  llm.script(call(['search_cars', { brand: 'BMW', model: 'X5', price_to: 20000 }]), say('Є чотири BMW X5.'));
+  await chat.send('Знайди BMW X5 до 20 тисяч');
+  await db.pool.query(
+    `INSERT INTO messages (id, conversation_id, role, text, context_text)
+     SELECT gen_random_uuid(), $1, CASE WHEN n % 2 = 1 THEN 'user' ELSE 'assistant' END, 'Повідомлення ' || n, repeat('текст ', 1000)
+     FROM generate_series(1, 198) AS n`,
+    [chat.id],
+  );
+  llm.script(call(['get_car', { position: 2 }]), say('Другий власник.'));
+  const res = await chat.send('Покажи другий');
+  assert.deepEqual([ids(res), res.body.filters.price_to], [[101], 20000]);
+  const [request] = llm.requests;
+  assert.equal(request.messages.length, 1 + 8 + 1); // правила зі станом, 8 останніх, нове
+  assert.ok(JSON.stringify(request.messages).length < 20_000);
+  assert.match(request.messages[0].content, /2\. id=101 BMW X5, 2013/);
+  assert.equal((await chat.messages()).length, 202);
+});
+
+test('порядок повідомлень в історії', async () => {
+  const chat = await app.newChat();
+  llm.script(say('Раз.'), say('Два.'));
+  await chat.send('1');
+  await chat.send('2');
+  assert.deepEqual(await texts(chat), ['1', 'Раз.', '2', 'Два.']);
+});
