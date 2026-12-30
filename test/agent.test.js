@@ -72,6 +72,9 @@ test('список авто друкує код: порядок у тексті 
   assert.equal(body.message.text.match(/^\d\. /gm).length, 4);
   assert.match(body.message.text, /^Знайшов:\n\nОберіть авто\.\n\n1\. BMW X5 \(F15\), 2014 — \$19 800/);
   assert.match(body.message.text, /Умови пошуку: BMW X5, ціна до \$20 000\. Знайдено: 4\./);
+
+  llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Є шість Toyota. Перша — Camry, третя — RAV4. Показати деталі?')); // RAV4 насправді четверта
+  assert.match((await chat.send('А Toyota?')).body.message.text, /^Є шість Toyota\. Показати деталі\?\n\n1\. /);
 });
 
 test('«перший» і «третій» беруться зі збереженої видачі', async () => {

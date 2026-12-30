@@ -30,7 +30,8 @@ function viewFromText(text, lastCars) {
 }
 
 function searchFacts({ cars, total, uncertain, filters, first, advice }) {
-  const shown = cars.length < total && cars.length > 0 ? `, показано ${first}–${first + cars.length - 1}` : '';
+  const range = cars.length > 1 ? `${first}–${first + cars.length - 1}` : first;
+  const shown = cars.length > 0 && cars.length < total ? `, показано ${range}` : '';
   return [
     cars.map((car, i) => `${i + 1}. ${carLine(car)}`).join('\n'),
     total > 0 && cars.length === 0 ? 'Більше авто за цими умовами немає.' : '',
@@ -40,11 +41,15 @@ function searchFacts({ cars, total, uncertain, filters, first, advice }) {
   ].filter(Boolean);
 }
 
-// Рядки списку від моделі прибираємо, інакше користувач побачить два списки.
+// Перелік авто від моделі прибираємо: і рядки списку, і речення з «перший», «другий».
+// Інакше користувач побачить два списки, а номери в них можуть не збігтися.
+const LIST_LINE = /^\s*(\d+[.)]|[-*•|])\s*\S/;
+const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’]ят)(ий|ій|а|я|у|ю|е|є)(?!\p{L})/iu;
 const withoutList = (text) =>
   text
     .split('\n')
-    .filter((line) => !/^\s*(\d+[.)]|[-*•|])\s*\S/.test(line))
+    .filter((line) => !LIST_LINE.test(line))
+    .map((line) => line.split(/(?<=[.!?])\s+/).filter((sentence) => !ORDINAL.test(sentence)).join(' '))
     .join('\n')
     .trim();
 
