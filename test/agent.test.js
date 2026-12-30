@@ -88,10 +88,10 @@ test('модель заповнила всі поля нулями й порож
 
 test('список авто друкує код: порядок у тексті збігається з cars, список моделі прибрано', async () => {
   const chat = await app.newChat();
-  llm.script(call(['search_cars', X5]), say('Знайшов:\n1. BMW X5 за $13 900\n- BMW X5\n\nОберіть авто.'));
+  llm.script(call(['search_cars', X5]), say('Знайшов:\n1. BMW X5 за $13 900\n\n**Інші варіанти:**\n- BMW X5\n\nОберіть авто:'));
   const { body } = await chat.send('Знайди BMW X5 до 20 тисяч');
   assert.equal(body.message.text.match(/^\d\. /gm).length, 4);
-  assert.match(body.message.text, /^Знайшов:\n\nОберіть авто\.\n\n1\. BMW X5 \(F15\), 2014 — \$19 800/);
+  assert.match(body.message.text, /^Оберіть авто:\n\n1\. BMW X5 \(F15\), 2014 — \$19 800/);
   assert.match(body.message.text, /Умови пошуку: BMW X5, ціна до \$20 000; спершу новіші\. Знайдено: 4\./);
 
   llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Є шість Toyota. Перша — Camry, третя — RAV4. Показати деталі?')); // RAV4 насправді четверта

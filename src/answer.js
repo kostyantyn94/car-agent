@@ -56,6 +56,7 @@ function searchFacts({ cars, total, uncertain, filters, sort, first, advice }) {
 // Перелік авто від моделі прибираємо: інакше користувач побачить два списки, а номери в них можуть не збігтися.
 // Перелік — це рядки списку, речення з «перший», «другий» або текст, у якому більше двох цін.
 const LIST_LINE = /^\s*(\||(\*{0,2}\d+[.)]\*{0,2}|\d\uFE0F?\u20E3|[-–—*•])\s)/u;
+const HEADING = /:[\s*_]*$/; // «Інші варіанти:» прибираємо разом із переліком
 const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’]ят)(ий|ій|а|я|у|ю|е|є)(?!\p{L})/iu;
 
 // Таблиця моделі повторює факти, які код друкує нижче.
@@ -64,9 +65,10 @@ const withoutTables = (text, facts) => (facts.length ? text.replace(/^[ \t]*\|.*
 function withoutList(text) {
   const prices = (s) => numbers(s).filter((n) => n.unit === 'money' || n.unit === 'amount').length;
   const isListing = prices(text) > 2;
+  const isItem = (line) => LIST_LINE.test(line) || (isListing && prices(line) > 0);
   return text
     .split('\n')
-    .filter((line) => !LIST_LINE.test(line) && !(isListing && prices(line)))
+    .filter((line, i, lines) => !isItem(line) && !(HEADING.test(line) && isItem(lines.slice(i + 1).find((l) => l.trim()) ?? '')))
     .map((line) => sentences(line).filter((sentence) => !ORDINAL.test(sentence)).join(' '))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
