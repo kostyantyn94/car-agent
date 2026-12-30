@@ -98,7 +98,7 @@ export function createCarRepository(pool) {
       const { rows } = await pool.query(
         `SELECT fuel, engine_l, count(*)::int AS listings, min(year) AS year_min, max(year) AS year_max,
                 min(price_usd) AS price_min_usd, max(price_usd) AS price_max_usd
-         FROM cars WHERE ${MATCH} GROUP BY fuel, engine_l ORDER BY fuel, engine_l`,
+         FROM cars WHERE ${MATCH} GROUP BY fuel, engine_l ORDER BY listings DESC, fuel, engine_l`,
         matchParams({ brand, model }),
       );
       return rows;

@@ -34,9 +34,12 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
   const unknown = unknownNumbers(text, sources, turn.details.length ? turn.details : turn.list?.cars);
   const searchClaim = toolCalls.length ? null : text.match(SEARCH_CLAIM)?.[0]; // «не знайдено», хоча пошуку не було
   if (unknown.length || searchClaim) {
+    const hint = toolCalls.length
+      ? 'Відповідай лише за отриманими результатами. Чого там немає, про те скажи «в оголошенні не вказано».'
+      : 'Спершу виклич інструмент: get_car для авто, про які йдеться, або search_cars для нового пошуку.';
     return {
       code: 'unverified_facts',
-      message: `Цього немає в результатах інструментів: ${[...unknown, searchClaim].filter(Boolean).join(', ')}. Спершу виклич search_cars або get_car, а потім відповідай лише за їхніми даними.`,
+      message: `Цього немає в результатах інструментів: ${[...unknown, searchClaim].filter(Boolean).join(', ')}. ${hint}`,
       fallback: 'Не вдалося підтвердити відповідь даними оголошень. Уточніть, будь ласка, марку, модель або бюджет.',
     };
   }

@@ -1,12 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { numbers, sentences } from './checks.js';
-import { bookingText, carLine, describeSearch } from './render.js';
+import { bookingText, carLine, describeSearch, summaryLine } from './render.js';
 
 // Остаточна відповідь користувачу. Модель пише лише зв'язний текст, а факти додає код:
 // список авто, їхні характеристики, умови пошуку, усе про заявку.
 // contextText — те, що модель побачить в історії. Список туди не входить: він є в стані діалогу,
 // а побачивши його в історії, модель починає друкувати такі списки сама.
-export function composeAnswer({ list, details, booking, lastSearch }, modelText = '') {
+export function composeAnswer({ list, details, summaries, booking, lastSearch }, modelText = '') {
   // Слабка модель часто повторює пошук, перш ніж відкрити авто. Список, який користувач уже бачить, вдруге не показуємо.
   const isRepeated = list && isDeepStrictEqual(list.cars.map((car) => car.id), lastSearch?.ids);
   const shown = list && !(isRepeated && (booking || details.length)) ? list : null;
@@ -19,8 +19,8 @@ export function composeAnswer({ list, details, booking, lastSearch }, modelText 
     return { text: [...listFacts, text].join('\n\n'), contextText: text, cars: unique(cars) };
   }
 
-  const comment = (listCars.length ? withoutList(modelText) : withoutTables(modelText)) || defaultComment(shown);
-  const facts = [...listFacts, ...(details.length ? [detailFacts(details)] : [])];
+  const facts = [...listFacts, ...(details.length ? [detailFacts(details)] : []), ...(summaries.length ? [summaryFacts(summaries)] : [])];
+  const comment = (listCars.length ? withoutList(modelText) : withoutTables(modelText, facts)) || defaultComment(shown);
   return {
     text: [comment, ...facts].filter(Boolean).join('\n\n'),
     contextText: comment || facts.join('\n\n'),
@@ -37,6 +37,9 @@ function defaultComment(list) {
 
 const detailFacts = (cars) =>
   `Дані з оголошення:\n${cars.map((car) => `• ${carLine(car)}. Продавець пише: «${car.description}»`).join('\n')}`;
+
+const summaryFacts = (summaries) =>
+  `Що є в наших оголошеннях:\n${summaries.flatMap(({ name, variants }) => variants.map((v) => `• ${summaryLine(name, v)}`)).join('\n')}`;
 
 function searchFacts({ cars, total, uncertain, filters, sort, first, advice }) {
   const range = cars.length > 1 ? `${first}–${first + cars.length - 1}` : first;
@@ -56,7 +59,7 @@ const LIST_LINE = /^\s*(\||(\*{0,2}\d+[.)]\*{0,2}|\d\uFE0F?\u20E3|[-–—*•])
 const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’]ят)(ий|ій|а|я|у|ю|е|є)(?!\p{L})/iu;
 
 // Таблиця моделі повторює факти, які код друкує нижче.
-const withoutTables = (text) => text.replace(/^[ \t]*\|.*\n?/gm, '').trim();
+const withoutTables = (text, facts) => (facts.length ? text.replace(/^[ \t]*\|.*\n?/gm, '').trim() : text);
 
 function withoutList(text) {
   const prices = (s) => numbers(s).filter((n) => n.unit === 'money' || n.unit === 'amount').length;

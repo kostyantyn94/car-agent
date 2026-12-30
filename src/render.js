@@ -16,11 +16,18 @@ export function mileage(car) {
   return claimed ? `пробіг суперечливий (${group(field)} км у полі, ${group(claimed)} км в описі)` : `${group(field)} км`;
 }
 
+const engine = ({ fuel, engine_l }) => [FUEL[fuel] ?? fuel, engine_l && `${engine_l.toFixed(1)} л`].filter(Boolean).join(' ');
+
 export function carLine(car) {
-  const engine = [FUEL[car.fuel] ?? car.fuel, car.engine_l && `${car.engine_l.toFixed(1)} л`].filter(Boolean).join(' ');
-  const facts = [price(car.price_usd), mileage(car), engine, GEARBOX[car.transmission] ?? car.transmission, car.city];
+  const facts = [price(car.price_usd), mileage(car), engine(car), GEARBOX[car.transmission] ?? car.transmission, car.city];
   return `${carName(car)} — ${facts.filter(Boolean).join(', ')}`;
 }
+
+const span = (min, max, format = String) => (min === max ? format(min) : `${format(min)}–${format(max)}`);
+
+// Рядок зведення: одна модель з одним двигуном.
+export const summaryLine = (name, v) =>
+  `${name}, ${engine(v)} — оголошень: ${v.listings}, рік ${span(v.year_min, v.year_max)}, ціна ${span(v.price_min_usd, v.price_max_usd, price)}`;
 
 const range = (label, from, to, format = String) =>
   from || to ? [label, from && `від ${format(from)}`, to && `до ${format(to)}`].filter(Boolean).join(' ') : null;

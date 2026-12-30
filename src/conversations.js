@@ -112,6 +112,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       // Що зробили інструменти в цьому повідомленні:
       list: null, // пошук: { cars, total, uncertain, filters, sort, page, first, advice }
       details: [], // авто, дані яких запитала модель
+      summaries: [], // зведення за моделлю: { name, variants }
       booking: null, // що сталося із заявкою: { status, car, phone }
     },
   };

@@ -312,11 +312,16 @@ test('відповідь по пам\'яті: ціни, роки, пробіги
 
 test('загальне запитання про модель не змінює пошук', async () => {
   const chat = await chatWithResults();
-  llm.script(call(['get_model_summary', { brand: 'Toyota', model: 'Camry' }]), say('У наших оголошеннях: бензин 2.5 і гібрид 2.5.'));
+  llm.script(call(['get_model_summary', { brand: 'Toyota', model: 'Camry' }]), say('Є два двигуни:\n| бензин | 2.5 |\n| гібрид | 2.5 |'));
   const res = await chat.send('Які двигуни бувають у Toyota Camry?');
+  assert.equal(res.body.message.text, `Є два двигуни:
+
+Що є в наших оголошеннях:
+• Toyota Camry, бензин 2.5 л — оголошень: 3, рік 2012–2020, ціна $11 200–$25 800
+• Toyota Camry, гібрид 2.5 л — оголошень: 1, рік 2018, ціна $21 500`); // таблицю модель намалювала сама, факти друкує код
   assert.deepEqual([ids(res), res.body.filters], [[], { brand: 'bmw', model: 'x5', price_to: 20000 }]);
   const { output } = (await chat.steps()).at(-2);
-  assert.deepEqual(output.variants.map((v) => [v.fuel, v.engine_l, v.listings]), [['hybrid', 2.5, 1], ['petrol', 2.5, 3]]);
+  assert.deepEqual(output.variants.map((v) => [v.fuel, v.engine_l, v.listings]), [['petrol', 2.5, 3], ['hybrid', 2.5, 1]]);
   llm.script(call(['get_model_summary', { brand: 'Шкода', model: 'Fabia' }]), say('Fabia немає, є Octavia і Superb.')); // модель бачить, що марка є
   await chat.send('А що скажеш про Шкоду?');
   assert.match((await chat.steps()).at(-2).error, /^no_listings: Моделі Fabia серед оголошень Skoda немає\. Є: Octavia, Superb/);

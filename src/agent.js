@@ -68,7 +68,7 @@ export async function runAgent({ llm, cars, trace, turn, history, maxSteps, dead
 
   // Модель не впоралася. Віддаємо те, що вже зібрали інструменти, або чесне пояснення.
   await trace.guard('gave_up', { badAnswers, maxSteps });
-  const hasFacts = turn.list || turn.details.length;
+  const hasFacts = turn.list || turn.details.length || turn.summaries.length;
   return composeAnswer(turn, hasFacts ? '' : fallback);
 }
 

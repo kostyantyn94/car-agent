@@ -4,7 +4,7 @@ import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
 import { FILTER_KEYS, mergeFilters } from './filters.js';
 import { parseJson } from './json.js';
-import { brandKey, modelName, normalizePhone, splitName } from './normalize.js';
+import { brandKey, brandLabel, displayModel, modelName, normalizePhone, splitName } from './normalize.js';
 import { emptyAdvice, mileage } from './render.js';
 
 const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
@@ -160,11 +160,13 @@ const handlers = {
     return { ...forModel(car), seller_description: car.description };
   },
 
-  async get_model_summary(args, _turn, cars) {
+  async get_model_summary(args, turn, cars) {
     const { brand, model } = splitName(args);
     const wanted = { brand: brandKey(brand), model: modelName(model || args.model) };
     const variants = await cars.modelSummary(wanted);
     if (!variants.length) throw new ToolError('no_listings', emptyAdvice(wanted, await cars.explainEmpty(wanted)));
+    const name = `${brandLabel(wanted.brand)} ${displayModel(wanted.model)}`;
+    turn.summaries = [...turn.summaries.filter((s) => s.name !== name), { name, variants }];
     return { source: 'лише активні оголошення в нашій базі, не каталог виробника', variants };
   },
 
