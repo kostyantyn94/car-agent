@@ -20,6 +20,7 @@ services:
     build: .
     init: true
     restart: on-failure
+    extra_hosts: ["host.docker.internal:host-gateway"] # локальна модель (Ollama) на Linux
     stop_grace_period: 45s # повідомлення в роботі встигає завершитися: на нього є 40 с
     depends_on:
       db:
