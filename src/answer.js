@@ -40,21 +40,25 @@ const withoutList = (text) =>
 
 // Суми й пробіги з тексту: «$17 900», «17,9 тис. доларів», «214 000 км».
 const AMOUNT =
-  /(?<![\p{L}\d])(\$\s?)?(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?!\d)|\d+(?:[.,]\d+)?)(\s?(?:тис|тыс)[\p{L}.]*)?(\s?(?:\$|usd|дол|км|km))?/giu;
+  /(?<![\p{L}\d])(\$\s?)?(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?!\d)|\d+(?:[.,]\d+)?)(\s?(?:тис|тыс)[\p{L}.]*)?(\s?(?:\$(?!\s?\d)|usd|дол|грн|₴|€|євр|км|km|кілом|килом))?/giu;
 
 function amounts(text) {
-  return [...text.matchAll(AMOUNT)].map(([raw, dollar, number, thousands, unit]) => {
+  return [...text.matchAll(AMOUNT)].map(([raw, dollar, number, thousands, suffix = '']) => {
     const value = /[ \u00a0\u202f.,]\d{3}/.test(number) ? Number(number.replace(/\D/g, '')) : Number(number.replace(',', '.'));
-    return { raw: raw.trim(), value: thousands ? value * 1000 : value, hasUnit: Boolean(dollar || unit) };
+    const unit = /км|km|кілом|килом/i.test(suffix) ? 'km' : dollar || suffix ? 'money' : null;
+    return { raw: raw.trim(), value: thousands ? value * 1000 : value, unit };
   });
 }
 
 // Ціни й пробіги, яких немає ні в даних, які бачила модель, ні серед різниць між показаними авто.
 // Округлення до тисячі («близько $18 000») допускаємо.
 export function unknownAmounts(text, seen, cars = []) {
-  const known = seen.flatMap((s) => amounts(s).map((a) => a.value));
-  for (const a of cars) for (const b of cars) known.push(a.price_usd - b.price_usd, a.mileage_km - b.mileage_km);
-  return amounts(text)
-    .filter((a) => a.hasUnit && a.value >= 1000 && !known.some((k) => Math.abs(k - a.value) <= 500))
-    .map((a) => a.raw);
+  const known = seen.flatMap(amounts).map(({ value }) => ({ value, unit: null })); // у JSON числа без одиниць
+  for (const a of cars) {
+    for (const b of cars) {
+      known.push({ value: a.price_usd - b.price_usd, unit: 'money' }, { value: a.mileage_km - b.mileage_km, unit: 'km' });
+    }
+  }
+  const isKnown = (amount) => known.some((k) => (!k.unit || k.unit === amount.unit) && Math.abs(k.value - amount.value) <= 500);
+  return amounts(text).filter((a) => a.unit && a.value >= 1000 && !isKnown(a)).map((a) => a.raw);
 }
