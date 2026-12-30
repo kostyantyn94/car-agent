@@ -43,14 +43,15 @@ const AGREES = /^[^\p{L}]*(?:так|да|ок|добре|давай|гаразд
 // Повертає поля, які модель змінила без прохання користувача.
 export function notAsked(changes, current, { userText, userTexts }) {
   if (AGREES.test(userText)) return []; // погодився на пропозицію агента, а в ній могли бути й сума, і марка
-  if (ABOUT_LIMITS.test(userText)) return isLeftBehind(changes, current, userTexts) ? ['brand', 'model'] : [];
+  if (ABOUT_LIMITS.test(userText)) return isLeftBehind(changes, current, { userText, userTexts }) ? ['brand', 'model'] : [];
   const named = userTexts.flatMap(numbersIn); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
   const isNamed = (value) => named.some((number) => number === value || number * 1000 === value);
   return LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !isNamed(changes[key]));
 }
 
-// BMW X5 → «А тепер Audi A6» → «Зроби бюджет до 15 тисяч»: про X5 користувач говорив раніше, ніж про A6.
-function isLeftBehind({ brand, model }, current, userTexts) {
+// BMW X5 → «А тепер Audi A6» → «Зроби бюджет до 15 тисяч»: про X5 говорили раніше, ніж про A6, а зараз не згадали.
+function isLeftBehind({ brand, model }, current, { userText, userTexts }) {
+  if (mentions(userText, { brand }) || mentions(userText, { model })) return false;
   const lastMention = (car) => userTexts.findLastIndex((text) => mentions(text, car));
   const isSameBrand = !brand || brandKey(brand) === current.brand;
   const asked = lastMention({ brand, model: model ?? (isSameBrand ? current.model : undefined) });

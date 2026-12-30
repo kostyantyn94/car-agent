@@ -38,11 +38,14 @@ test('повідомлення про межі не повертає авто, �
   for (const same of [{}, { brand: 'Audi' }, { model: 'A6' }]) assert.deepEqual(ignored(['Audi', 'А тепер A6', 'до 15 тисяч'], same), []); // нічого не змінила
   for (const texts of [
     ['BMW X5', 'А тепер Audi A6', 'А X5 до 15 тисяч є?'], // назвав зараз
+    ['BMW X5', 'А тепер Audi A6', 'А BMW до 15 тисяч?'],
     ['Audi A6', 'Тепер BMW X5', 'До 15 тисяч'], // назвав останнім, але пошуку ще не було
     ['BMW X5', 'А тепер Audi A6', 'Так, до 15 тисяч'], // погодився на пропозицію
     ['BMW X5', 'А тепер Audi A6', 'Повернись до першого пошуку'],
     ['Audi A6', 'бєха до 15 тисяч'], // такого слова код не знає: довіряємо моделі
   ]) assert.deepEqual(ignored(texts, car), [], texts.at(-1));
+  const octavia = { brand: 'Skoda', model: 'Octavia' };
+  for (const text of ['А якщо октавію до 12 тисяч?', 'Шкоду до 12 тисяч']) assert.deepEqual(ignored(['Шкода Октавія', 'А тепер Audi A6', text], octavia), [], text);
 });
 
 test('рік зберігається, коли змінюється модель', () => {

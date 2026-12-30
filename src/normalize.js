@@ -26,13 +26,16 @@ const BRANDS = {
   volvo: { label: 'Volvo', aliases: ['вольво'] },
 };
 
+// «Шкоду», «Октавії», «Тойоти»: порівнюємо без останньої голосної, яка змінюється за відмінками.
+const stem = (word) => (/^[а-яіїєґ]{4,}$/.test(word) ? word.replace(/[аеєиіїйоуюяь]$/, '') : word);
+
 const MODELS = new Map(Object.entries({
   октавія: 'octavia', октавия: 'octavia', суперб: 'superb', камрі: 'camry', камри: 'camry',
   королла: 'corolla', корола: 'corolla', 'рав 4': 'rav4', рав4: 'rav4', пассат: 'passat', пасат: 'passat',
   гольф: 'golf', тігуан: 'tiguan', тигуан: 'tiguan', туссан: 'tucson', туксон: 'tucson',
   спортейдж: 'sportage', спортаж: 'sportage', меган: 'megane', ліф: 'leaf', лиф: 'leaf',
   фокус: 'focus', форестер: 'forester', 'модель 3': 'model 3',
-}));
+}).map(([alias, model]) => [stem(alias), model]));
 
 // Кириличні літери, які виглядають як латинські: «Х5» і «X5» для людини однакові.
 const LOOKALIKES = { а: 'a', в: 'b', е: 'e', і: 'i', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x' };
@@ -43,12 +46,12 @@ const stripDiacritics = (s) =>
 const clean = (s) => stripDiacritics(String(s)).toLowerCase().trim().replace(/\s+/g, ' ');
 
 const brandByAlias = new Map(
-  Object.entries(BRANDS).flatMap(([key, { aliases }]) => [[key, key], ...aliases.map((a) => [a, key])]),
+  Object.entries(BRANDS).flatMap(([key, { aliases }]) => [[key, key], ...aliases.map((a) => [stem(a), key])]),
 );
 
 export function brandKey(input) {
   const value = clean(input);
-  return brandByAlias.get(value) ?? value;
+  return brandByAlias.get(stem(value)) ?? value;
 }
 
 // Дешеві моделі склеюють марку з моделлю: {brand: "BMW X5"} або {brand: "BMW", model: "BMW X5"}.
@@ -80,7 +83,7 @@ export function modelName(input) {
     .replace(/(\d{3})\s?(d|i|e|cdi|д)$/, '$1') // «520d», «E 220 CDI»: літера означає двигун, а не модель
     .replace(/\s+/g, ' ')
     .trim();
-  if (MODELS.has(value)) return MODELS.get(value);
+  if (MODELS.has(stem(value))) return MODELS.get(stem(value));
   // Літери замінюємо лише в коротких кодах моделі (Х5, А6, С 200), а не у звичайних словах.
   return value
     .split(/([\s-])/)

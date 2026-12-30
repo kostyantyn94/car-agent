@@ -12,6 +12,9 @@ test('різні написання марки зводяться до одно�
     ['BMW', 'bmw'], ['bmw', 'bmw'], ['БМВ', 'bmw'], ['VW', 'volkswagen'], ['Škoda', 'skoda'], ['Шкода', 'skoda'],
     ['Mercedes', 'mercedes-benz'], ['Mercedes-Benz', 'mercedes-benz'], ['TOYOTA', 'toyota'], [' Porsche ', 'porsche'],
   ]) assert.equal(brandKey(input), key, input);
+  // відмінки: «покажи Шкоду», «пробіг Октавії»
+  for (const [input, key] of [['Шкоду', 'skoda'], ['тойоти', 'toyota'], ['Мазді', 'mazda'], ['опеля', 'opel'], ['аудіо', 'аудіо']]) assert.equal(brandKey(input), key, input);
+  for (const [input, name] of [['Октавію', 'octavia'], ['гольфа', 'golf'], ['Камрі', 'camry']]) assert.equal(modelName(input), name, input);
 });
 
 test('різні написання моделі зводяться до одного ключа', () => {
