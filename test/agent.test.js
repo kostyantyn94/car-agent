@@ -71,10 +71,22 @@ test('список авто друкує код: порядок у тексті 
   const { body } = await chat.send('Знайди BMW X5 до 20 тисяч');
   assert.equal(body.message.text.match(/^\d\. /gm).length, 4);
   assert.match(body.message.text, /^Знайшов:\n\nОберіть авто\.\n\n1\. BMW X5 \(F15\), 2014 — \$19 800/);
-  assert.match(body.message.text, /Умови пошуку: BMW X5, ціна до \$20 000\. Знайдено: 4\./);
+  assert.match(body.message.text, /Умови пошуку: BMW X5, ціна до \$20 000; спершу новіші\. Знайдено: 4\./);
 
   llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Є шість Toyota. Перша — Camry, третя — RAV4. Показати деталі?')); // RAV4 насправді четверта
   assert.match((await chat.send('А Toyota?')).body.message.text, /^Є шість Toyota\. Показати деталі\?\n\n1\. /);
+
+  for (const list of [
+    '1️⃣ BMW X5 2011, $13 900\n2️⃣ BMW X5 2013, $17 900', '**1.** BMW X5\n**2.** BMW X5', '— BMW X5\n— BMW X5 (F15)',
+    'BMW X5 2013, $17 900\nBMW X5 2011, $13 900\nBMW X5 (F15) 2014, $19 800', '| № | Авто |\n|---|---|\n| 1 | BMW X5 2011 |',
+  ]) {
+    llm.script(call(['search_cars', { clear_filters: ['all'], ...X5 }]), say(`**Зверніть увагу:** фільтра за містом немає.\n2.0 TDI серед них немає.\n${list}`));
+    const { text } = (await chat.send('BMW X5 у Києві')).body.message;
+    assert.match(text, /^\*\*Зверніть увагу:\*\* фільтра за містом немає\.\n2\.0 TDI серед них немає\.\n\n1\. BMW X5 \(F15\)/, list);
+  }
+  // Коли нічого не знайшлося, другого списку немає, тому поради моделі лишаємо.
+  llm.script(call(['search_cars', { clear_filters: ['all'], brand: 'Porsche' }]), say('Porsche немає. Можна:\n- змінити марку\n- додати бюджет'));
+  assert.match((await chat.send('Porsche')).body.message.text, /^Porsche немає\. Можна:\n- змінити марку\n- додати бюджет\n\nУмови пошуку: Porsche; /);
 });
 
 test('«перший» і «третій» беруться зі збереженої видачі', async () => {
@@ -101,6 +113,45 @@ test('номера немає у видачі або видачі ще не бу
   assert.match((await empty.steps())[1].error, /Видачі ще не було/);
 });
 
+test('номер після нового пошуку в тому ж повідомленні неоднозначний: код не вгадує, модель передає id', async () => {
+  const chat = await chatWithResults();
+  llm.script(
+    call(['search_cars', { brand: 'Audi', model: 'A6', sort: 'cheapest' }]), call(['get_car', { position: 1 }]),
+    call(['get_car', { id: 102 }], ['get_car', { id: 110 }]), say('Audi дешевша.'),
+  );
+  const res = await chat.send('Порівняй перший з найдешевшою Audi A6');
+  assert.match((await chat.steps()).filter((s) => s.type === 'tool').at(-3).error, /ambiguous_position: .*бачить користувач, — це id 102, а в новому пошуку — id 110/);
+  assert.ok([102, 110].every((id) => ids(res).includes(id)));
+  assert.match(res.body.message.text, /Дані з оголошення:\n• BMW X5 \(F15\)[\s\S]*• Audi A6, 2012/);
+
+  // Повторений пошук дав той самий список: номер однозначний, показуємо лише те, про що питали.
+  const same = await chatWithResults();
+  llm.script(call(['search_cars', {}]), call(['get_car', { position: 1 }]), say('Ось перший.'));
+  assert.deepEqual(ids(await same.send('Покажи детальніше перший')), [102]);
+});
+
+test('одне повідомлення — один набір умов: модель не послаблює їх сама', async () => {
+  const chat = await app.newChat();
+  llm.script(
+    call(['search_cars', { brand: 'Porsche', model: '911', price_to: 5000 }]),
+    call(['search_cars', { clear_filters: ['brand', 'model'], price_to: 10000 }]), say('Таких немає. Що змінити?'),
+  );
+  const res = await chat.send('Знайди Porsche 911 до 5 тисяч');
+  assert.deepEqual([res.body.filters, ids(res)], [{ brand: 'porsche', model: '911', price_to: 5000 }, []]);
+  assert.deepEqual(errorsOf(await chat.steps()), [null, 'search_already_done']);
+  // Додати забуту умову можна.
+  llm.script(call(['search_cars', { clear_filters: ['all'], brand: 'BMW' }], ['search_cars', { price_to: 20000 }]), say('Ось BMW.'));
+  assert.deepEqual((await chat.send('Інакше: BMW до 20 тисяч')).body.filters, { brand: 'bmw', price_to: 20000 });
+});
+
+test('марка й модель в одному полі, "any" замість «не вказано»', async () => {
+  const chat = await chatWithResults();
+  llm.script(call(['search_cars', { brand: 'Audi A6', fuel: 'any', price_to: 'null' }]), say('Ось Audi.'));
+  assert.deepEqual((await chat.send('А тепер Audi A6')).body.filters, { brand: 'audi', model: 'a6', price_to: 20000 });
+  llm.script(call(['search_cars', { model: 'constructor' }]), say('Такої моделі немає.'));
+  assert.equal((await chat.send('Є constructor?')).status, 200);
+});
+
 test('порожній пошук не стирає видачу, яку бачив користувач', async () => {
   const chat = await chatWithResults();
   llm.script(call(['search_cars', { price_to: 13899 }]), say('Дешевших немає.'));
@@ -118,11 +169,27 @@ test('«покажи ще» гортає видачу в тому самому �
   llm.script(call(['search_cars', { show_more: true }]), say('Ще варіанти.'));
   const next = await chat.send('покажи ще');
   assert.deepEqual(ids(next), [110, 137, 121, 108, 106]);
-  assert.match(next.body.message.text, /показано 6–10/);
+  assert.match(next.body.message.text, /спершу дешевші\. Знайдено: 38, показано 6–10/);
   llm.script(call(['search_cars', { show_more: true, fuel: 'electric' }]), say('Електро.'));
   assert.deepEqual(ids(await chat.send('ще, але електро')), [137, 138]); // умови змінилися: перша сторінка
   llm.script(call(['search_cars', { show_more: true }]), say('Це все.'));
   assert.match((await chat.send('покажи ще')).body.message.text, /Більше авто за цими умовами немає/);
+});
+
+test('модель повторює виклик «покажи ще»: сторінки не пропускаємо', async () => {
+  const chat = await app.newChat();
+  llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Ось Toyota.')); // шість авто, на екрані п'ять
+  await chat.send('Знайди Toyota');
+  llm.script(forever(call(['search_cars', { show_more: true }], ['search_cars', { show_more: true }])));
+  assert.deepEqual(ids(await chat.send('покажи ще')), [118]);
+});
+
+test('порожній пошук разом із деталями: показуємо деталі', async () => {
+  const chat = await chatWithResults();
+  llm.script(call(['search_cars', { price_to: 5000 }], ['get_car', { id: 106 }]), say('Дешевших немає, ось найдешевший.'));
+  const res = await chat.send('Є до 5 тисяч? Якщо ні, покажи найдешевший');
+  assert.deepEqual(ids(res), [106]);
+  assert.match(res.body.message.text, /Знайдено: 0[\s\S]*Дані з оголошення:\n• BMW X5, 2011/);
 });
 
 test('погані аргументи: модель бачить помилку й виправляється, фільтри не псуються', async () => {
@@ -167,13 +234,16 @@ test('за один крок виконуємо не більше п\'яти в�
   const chat = await app.newChat();
   llm.script(call(...Array.from({ length: 50 }, () => ['get_car', { id: 101 }])), say('Ось авто.'));
   assert.equal((await chat.send('Покажи 101')).status, 200);
-  assert.equal(errorsOf(await chat.steps()).length, 5);
+  const steps = await chat.steps();
+  assert.equal(errorsOf(steps).length, 5);
+  assert.deepEqual(steps[1].output, { ignored: 45 }); // решту видно в трейсі
 });
 
 test('сміття від моделі не стає помилкою 500', async () => {
   const garbage = [
     say(''), say(null), say(42), {}, { tool_calls: 'x' }, { content: { a: 1 } },
-    say('<tool_call>{"name": "search_cars"}</tool_call>'), say('<think>думаю'),
+    say('<tool_call>{"name": "search_cars"}</tool_call>'), say('<think>думаю'), say('[search_cars(brand="BMW", price_to=20000)]'),
+    say('```json\n{"brand": "BMW"}\n```'), say([{ text: { toString: 1 } }]),
     () => { throw new MalformedResponse('не JSON'); },
   ];
   for (const reply of garbage) {
@@ -189,7 +259,7 @@ test('сміття від моделі не стає помилкою 500', asyn
   llm.script(say(''), say('Яке авто шукаєте?'));
   assert.equal((await chat.send('asdf 123')).body.message.text, 'Яке авто шукаєте?');
   // Дивні виклики теж не ламають хід.
-  llm.script({ tool_calls: [null, {}, { function: { name: 'get_car', arguments: { id: 101 } } }] }, say('Ось авто.'));
+  llm.script({ tool_calls: [null, {}, { id: { toString: 1 }, function: { name: 'get_car', arguments: { id: 101 } } }] }, say('Ось авто.'));
   assert.deepEqual(ids(await chat.send('Покажи 101')), [101]);
 });
 
@@ -206,7 +276,10 @@ test('вигадані ціна й пробіг не доходять до ко�
   assert.match(stubborn.body.message.text, /^Дані з оголошення:\n• BMW X5, 2013 — \$17 900, 214 000 км/);
 
   llm.script(say('Він коштує $99 000.'), say('Точно $99 000.')); // відповідь без жодного інструмента
-  assert.match((await chat.send('Скільки коштує?')).body.message.text, /^Не можу підтвердити/);
+  assert.match((await chat.send('Скільки коштує?')).body.message.text, /^Не вдалося підтвердити/);
+
+  llm.script(call(['get_car', { position: 2 }]), say('Так, пробіг 90 000 км.'), say('Ні, у нього 214 000 км.'));
+  assert.match((await chat.send('Правда, що в другого пробіг 90 000 км?')).body.message.text, /^Ні, у нього 214 000 км/);
 });
 
 test('про невідомий і суперечливий пробіг код каже сам', async () => {
@@ -219,11 +292,13 @@ test('про невідомий і суперечливий пробіг код 
   assert.match((await chat.send('Mazda до 200 тисяч пробігу')).body.message.text, /Ще 1 авто не показано: пробіг не вказано/);
 });
 
-test('відповідь по пам\'яті: ціни, пробіги й результати пошуку приймаємо лише від інструментів цього ходу', async () => {
+test('відповідь по пам\'яті: ціни, роки, пробіги й результати пошуку приймаємо лише від інструментів цього ходу', async () => {
   const chat = await chatWithResults();
   llm.script(say('Найдешевший — BMW X5 за $13 900.'), call(['get_car', { position: 4 }]), say('Найдешевший — за $13 900.'));
   const res = await chat.send('Який найдешевший?');
   assert.deepEqual(ids(res), [106]); // cars відповідає тексту
+  llm.script(say('Найновіший — BMW X5 (F15) 2014 року.'), call(['get_car', { position: 1 }]), say('Найновіший — 2014 року.'));
+  assert.deepEqual(ids(await chat.send('А який найновіший?')), [102]);
   llm.script(say('Нічого не знайдено.'), call(['search_cars', { price_to: 13899 }]), say('Дешевших немає.'));
   assert.equal((await chat.send('Дай дешевше')).body.filters.price_to, 13899);
   llm.script(say('Ваш бюджет до $13 899, а яка марка?')); // фільтри й слова користувача повторювати можна
@@ -248,15 +323,31 @@ test('символи, які не зберігає PostgreSQL, не стають
 test('трейс: модель, вхід, вихід, токени, тривалість, помилка — у порядку виконання', async () => {
   const chat = await app.newChat();
   llm.script(call(['search_cars', { price_to: 'багато' }]), say('Який у вас бюджет?'));
-  await chat.send('Знайди щось');
+  const res = await chat.send('Знайди щось');
   const steps = await chat.steps();
   assert.deepEqual(steps.map((s) => s.type), ['llm', 'tool', 'llm']);
   assert.deepEqual(steps[0].tokens, { prompt: 100, completion: 10 });
   assert.equal(steps[0].model, 'fake');
   assert.equal(steps[0].input.messages.at(-1).content, 'Знайди щось');
+  assert.ok(steps[0].input.tools.some((t) => t.function.name === 'search_cars')); // вхід повний: разом з описом інструментів
   assert.equal(steps[0].output.tool_calls[0].function.name, 'search_cars');
   assert.deepEqual([steps[1].name, steps[1].input], ['search_cars', '{"price_to":"багато"}']);
   assert.match(steps[1].error, /^invalid_arguments: price_to/);
   for (const step of steps) assert.ok(Number.isInteger(step.duration_ms));
-  assert.equal(new Set(steps.map((s) => s.request_id)).size, 1);
+  assert.deepEqual([...new Set(steps.map((s) => s.message_id))], [res.body.message.id]); // від відповіді до її кроків
+});
+
+test('трейс: крок, на якому впав код, теж видно', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const chat = await app.newChat();
+  llm.script(async () => {
+    await db.pool.query('ALTER TABLE cars RENAME TO cars_gone');
+    return call(['search_cars', { brand: 'BMW' }]);
+  });
+  const res = await chat.send('Знайди BMW');
+  await db.pool.query('ALTER TABLE cars_gone RENAME TO cars');
+  assert.equal(res.status, 500);
+  const step = (await chat.steps()).at(-1);
+  assert.deepEqual([step.type, step.name], ['tool', 'search_cars']);
+  assert.match(step.error, /cars/);
 });

@@ -94,7 +94,7 @@ export function fakeLlm() {
       if (!queue.length) throw new Error('Сценарій моделі закінчився');
       const next = queue[0].forever ? queue[0].forever : queue.shift();
       const message = typeof next === 'function' ? await next(request) : next;
-      await request.onAttempt({ message, usage: { prompt_tokens: 100, completion_tokens: 10 }, durationMs: 1 });
+      await request.onAttempt({ output: message, usage: { prompt_tokens: 100, completion_tokens: 10 }, durationMs: 1 });
       return { message };
     },
   };

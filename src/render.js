@@ -11,10 +11,9 @@ export const price = (n) => `$${group(n)}`;
 export const carName = (car) => `${car.brand} ${car.model}, ${car.year}`;
 
 export function mileage(car) {
-  if (car.mileage_claimed_km) {
-    return `пробіг суперечливий (${group(car.mileage_km)} км у полі, ${group(car.mileage_claimed_km)} км в описі)`;
-  }
-  return car.mileage_km == null ? 'пробіг не вказано' : `${group(car.mileage_km)} км`;
+  const [field, claimed] = [car.mileage_km, car.mileage_claimed_km];
+  if (field == null) return claimed ? `пробіг лише зі слів продавця: ${group(claimed)} км` : 'пробіг не вказано';
+  return claimed ? `пробіг суперечливий (${group(field)} км у полі, ${group(claimed)} км в описі)` : `${group(field)} км`;
 }
 
 export function carLine(car) {
@@ -26,7 +25,11 @@ export function carLine(car) {
 const range = (label, from, to, format = String) =>
   from || to ? [label, from && `від ${format(from)}`, to && `до ${format(to)}`].filter(Boolean).join(' ') : null;
 
-export function describeFilters(f) {
+const SORT = {
+  newest: 'спершу новіші', cheapest: 'спершу дешевші', most_expensive: 'спершу дорожчі', lowest_mileage: 'спершу з меншим пробігом',
+};
+
+export function describeSearch(f, sort) {
   const parts = [
     [f.brand && brandLabel(f.brand), f.model && displayModel(f.model)].filter(Boolean).join(' '),
     range('рік', f.year_from, f.year_to),
@@ -34,7 +37,7 @@ export function describeFilters(f) {
     range('пробіг', null, f.mileage_to, (n) => `${group(n)} км`),
     FUEL[f.fuel],
   ].filter(Boolean);
-  return parts.length ? parts.join(', ') : 'без обмежень';
+  return `${parts.join(', ') || 'без обмежень'}; ${SORT[sort]}`;
 }
 
 const CONDITION = {
@@ -53,11 +56,19 @@ export function emptyAdvice(filters, { withoutOne, cheapest, models, modelExists
 }
 
 const booking = ({ car, phone }) => `Авто: ${carName(car)}, ${price(car.price_usd)} (id ${car.id})\nТелефон: ${phone}`;
+const ASK = 'Усе правильно? Напишіть «Так, підтверджую», і я створю заявку.';
 
 export const bookingText = {
-  confirm: (b) =>
-    `Перевірте заявку на огляд.\n${booking(b)}\n\nСтворити її? Напишіть «Так, підтверджую».${b.more ? '\nОформлюю по одній заявці: про наступне авто напишіть після цієї.' : ''}`,
+  confirm: (b) => `Перевірте заявку на огляд.\n${booking(b)}\n\n${ASK}`,
   created: (b) => `Заявку на огляд створено.\n${booking(b)}`,
   exists: (b) => `Така заявка вже є, другу не створюю.\n${booking(b)}`,
   sold: ({ car }) => `${carName(car)} (id ${car.id}) уже продано, заявку на це авто створити не можна.`,
 };
+
+// Що насправді відбувається із заявками. Показуємо замість тексту моделі, якщо вона про це вигадує.
+export function bookingStatus({ pending, requests }) {
+  if (pending) return `Заявку ще не створено, чекаю на ваше підтвердження.\n${booking(pending)}\n\n${ASK}`;
+  if (!requests.length) return 'Заявку ще не створено. Напишіть, яке авто з видачі вас цікавить, і ваш номер телефону.';
+  const list = requests.map((r) => `• ${carName(r)} (id ${r.car_id}), телефон ${r.phone}`).join('\n');
+  return `Створені заявки:\n${list}\nЩоб записатися на інше авто, назвіть його.`;
+}

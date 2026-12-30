@@ -1,29 +1,41 @@
 import { randomUUID } from 'node:crypto';
-import { composeAnswer, unknownAmounts } from './answer.js';
+import { composeAnswer } from './answer.js';
+import { findProblem } from './checks.js';
 import { MalformedResponse } from './llm.js';
 import { buildMessages, describeState } from './prompt.js';
 import { runTool, toolDefinitions } from './tools.js';
 
 const MAX_TOOL_CALLS_PER_STEP = 5;
 const MAX_BAD_ANSWERS = 2;
-
-const FALLBACK = 'Не вдалося сформувати відповідь. Спробуйте, будь ласка, сформулювати запит інакше.';
+const MAX_ANSWER_CHARS = 4000;
 
 // Один хід агента: від повідомлення користувача до відповіді. Модель вирішує, що викликати.
 // Код виконує виклики, рахує кроки, перевіряє фінальний текст і додає до нього факти.
 export async function runAgent({ llm, cars, trace, turn, history, userText, maxSteps, deadline }) {
   const messages = buildMessages(describeState(turn), history, userText);
-  const toolResults = [];
+  const toolCalls = [];
   let badAnswers = 0;
-  let fallback = FALLBACK;
+  let fallback;
 
   const callTool = async (name, args) => {
     const startedAt = Date.now();
-    const result = await runTool(name, args, turn, cars);
-    await trace.tool({ name, args, result, durationMs: Date.now() - startedAt });
-    toolResults.push(JSON.stringify(result));
-    return result;
+    const save = (outcome) => trace.tool({ name, args, durationMs: Date.now() - startedAt, ...outcome });
+    try {
+      const result = await runTool(name, args, turn, cars);
+      await save({ result });
+      toolCalls.push({ name, result });
+      return result;
+    } catch (err) {
+      await save({ error: err.message }); // збій бази чи помилка в коді: хід впаде, але в трейсі видно, на чому
+      throw err;
+    }
   };
+
+  // Згоду вже перевірив код, вирішувати моделі нічого. Тому заявка з'явиться, навіть якщо провайдер недоступний.
+  if (turn.confirmed) {
+    await callTool('create_viewing_request', JSON.stringify({ car_id: turn.pending.car.id, phone: turn.pending.phone }));
+    return composeAnswer(turn);
+  }
 
   for (let step = 1; step <= maxSteps && badAnswers < MAX_BAD_ANSWERS; step += 1) {
     const isLastStep = step === maxSteps;
@@ -43,14 +55,7 @@ export async function runAgent({ llm, cars, trace, turn, history, userText, maxS
       continue;
     }
 
-    // Користувач погодився, а модель не викликала інструмент. Згоду перевірив код, тож він і завершує справу.
-    if (turn.confirmed) {
-      await trace.guard('confirmed_but_not_called', { text: reply.text });
-      await callTool('create_viewing_request', JSON.stringify({ phone: turn.pending.phone }));
-      return composeAnswer(turn);
-    }
-
-    const problem = findProblem(reply.text, { turn, userText, toolResults });
+    const problem = findProblem(reply.text, { turn, userText, toolCalls, firstTry: badAnswers === 0 });
     if (!problem) return composeAnswer(turn, reply.text);
 
     await trace.guard(problem.code, { text: reply.text, message: problem.message });
@@ -63,7 +68,8 @@ export async function runAgent({ llm, cars, trace, turn, history, userText, maxS
 
   // Модель не впоралася. Віддаємо те, що вже зібрали інструменти, або чесне пояснення.
   await trace.guard('gave_up', { badAnswers, maxSteps });
-  return composeAnswer(turn, turn.view ? '' : fallback);
+  const hasFacts = turn.list || turn.details.length;
+  return composeAnswer(turn, hasFacts ? '' : fallback);
 }
 
 async function askModel({ llm, trace, messages, deadline, toolChoice }) {
@@ -73,9 +79,11 @@ async function askModel({ llm, trace, messages, deadline, toolChoice }) {
       tools: toolDefinitions,
       toolChoice,
       deadline,
-      onAttempt: (attempt) => trace.llm({ model: llm.model, messages, toolChoice, ...attempt }),
+      onAttempt: (attempt) => trace.llm({ model: llm.model, input: { messages, tools: toolDefinitions, tool_choice: toolChoice }, ...attempt }),
     });
-    const calls = readCalls(message.tool_calls);
+    const all = readCalls(message.tool_calls);
+    const calls = all.slice(0, MAX_TOOL_CALLS_PER_STEP);
+    if (all.length > calls.length) await trace.guard('too_many_tool_calls', { ignored: all.length - calls.length });
     return {
       calls,
       text: readText(message.content),
@@ -87,18 +95,20 @@ async function askModel({ llm, trace, messages, deadline, toolChoice }) {
   }
 }
 
+const string = (value) => (typeof value === 'string' ? value : '');
+
 function readText(content) {
-  const text = Array.isArray(content) ? content.map((part) => part?.text ?? '').join('') : content;
-  return typeof text === 'string' ? text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim() : '';
+  const text = Array.isArray(content) ? content.map((part) => string(part?.text)).join('') : string(content);
+  return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim().slice(0, MAX_ANSWER_CHARS).toWellFormed();
 }
 
 // Повертаємо провайдеру його ж виклики, але без зламаного JSON: деякі сервіси відповідають на нього 400.
 function readCalls(raw) {
   const calls = Array.isArray(raw) ? raw.filter((c) => c && typeof c === 'object') : [];
-  return calls.slice(0, MAX_TOOL_CALLS_PER_STEP).map((c) => {
-    const name = String(c.function?.name || 'unknown');
+  return calls.map((c) => {
+    const name = string(c.function?.name) || 'unknown';
     const args = typeof c.function?.arguments === 'string' ? c.function.arguments : JSON.stringify(c.function?.arguments ?? {});
-    const id = String(c.id || randomUUID());
+    const id = string(c.id) || randomUUID();
     return { id, name, args, echo: { ...c, id, type: 'function', function: { name, arguments: isJson(args) ? args : '{}' } } };
   });
 }
@@ -110,42 +120,4 @@ function isJson(text) {
   } catch {
     return false;
   }
-}
-
-const TOOL_CALL_AS_TEXT = /<\/?tool_call>|<function=|"name"\s*:\s*"(search_cars|get_car|get_model_summary|create_viewing_request)"/;
-const SEARCH_CLAIM = /знайдено|знайшов|знайшла|знайшлося|знайшлось/i;
-const PHONE = /(\+\s?\d|(?<!\d)0)([\s()-]?\d){8,}/;
-const BOOKING_CLAIM = /заявк\S*([^.!?\n]{0,40})(створен|оформлен|прийнят)|створи(в|ла) заявк|записа(в|ла|но) вас|вас записан/i;
-
-// «Заявку створено», «Підтвердіть: BMW X5, телефон +380…». Але не «заявку ще не створено».
-function talksAboutBooking(text) {
-  const claim = BOOKING_CLAIM.exec(text);
-  return PHONE.test(text) || (claim !== null && !/\s(не|буде)\s/.test(claim[1] ?? ''));
-}
-
-// Перевірка фінального тексту. Повертає, що не так, підказку для моделі й текст на випадок, якщо вона не виправиться.
-function findProblem(text, { turn, userText, toolResults }) {
-  if (!text || TOOL_CALL_AS_TEXT.test(text)) {
-    return { code: 'unusable_answer', message: 'Відповідь порожня або містить виклик інструмента текстом. Дай звичайну відповідь.', fallback: FALLBACK };
-  }
-  // Про заявку говорить лише код. Модель, яка сама просить підтвердити чи звітує про створення, вводить в оману.
-  if (talksAboutBooking(text) && !turn.requests.length) {
-    return {
-      code: 'booking_without_tool',
-      message: 'Заявку не створено. Якщо відомі авто й телефон, виклич create_viewing_request. Якщо ні, попроси те, чого бракує.',
-      fallback: 'Заявку ще не створено. Напишіть, яке авто з видачі вас цікавить, і ваш номер телефону.',
-    };
-  }
-  // Числа модель бере зі слів користувача, його фільтрів та інструментів цього ходу.
-  // Минулі відповіді не рахуються: по пам'яті модель плутає дані.
-  const unknown = unknownAmounts(text, [userText, JSON.stringify(turn.filters), ...toolResults], turn.view?.cars);
-  const searchClaim = toolResults.length ? null : text.match(SEARCH_CLAIM)?.[0]; // «не знайдено», хоча пошуку не було
-  if (unknown.length || searchClaim) {
-    return {
-      code: 'unverified_facts',
-      message: `Цього немає в результатах інструментів: ${[...unknown, searchClaim].filter(Boolean).join(', ')}. Спершу виклич search_cars або get_car, а потім відповідай.`,
-      fallback: 'Не можу підтвердити це даними оголошень. Уточніть, яке авто вас цікавить, і я перевірю.',
-    };
-  }
-  return null;
 }

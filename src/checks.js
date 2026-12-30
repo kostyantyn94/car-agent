@@ -1,0 +1,98 @@
+import { normalizePhone, PHONE_LIKE } from './normalize.js';
+import { bookingStatus } from './render.js';
+
+// Перевірка тексту моделі перед тим, як його побачить користувач.
+
+const NOT_FOR_HUMANS = /[a-z]_[a-z]|^[{[`]/i; // search_cars, price_to, <tool_call>, голий JSON
+const SEARCH_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)/i;
+const hasPhone = (text) => (text.match(PHONE_LIKE) ?? []).some(normalizePhone);
+
+// Повертає, що не так: код для трейсу, пояснення для моделі й текст на випадок, якщо вона не виправиться.
+export function findProblem(text, { turn, userText, toolCalls, firstTry }) {
+  if (!text || NOT_FOR_HUMANS.test(text)) {
+    return {
+      code: 'unusable_answer',
+      message: 'Відповідь порожня або містить службові назви. Дай користувачу звичайну відповідь.',
+      fallback: 'Не вдалося сформувати відповідь. Спробуйте, будь ласка, сформулювати запит інакше.',
+    };
+  }
+
+  // Про заявку говорить лише код. Модель, яка сама просить підтвердити чи звітує про створення, вводить в оману.
+  // Якщо в повідомленні є телефон, а оформити заявку модель навіть не пробувала, теж перепитуємо її (один раз).
+  const tried = toolCalls.some((call) => call.name === 'create_viewing_request');
+  if (claimsBooking(text, turn) || (firstTry && !tried && hasPhone(userText))) {
+    return {
+      code: 'booking_without_tool',
+      message: 'Цим повідомленням заявку не створено. Якщо користувач хоче на огляд і відомі авто й телефон, виклич create_viewing_request: підтвердження він запитає сам. Якщо чогось бракує, попроси лише це.',
+      fallback: bookingStatus(turn),
+    };
+  }
+
+  // Факти — лише з інструментів цього ходу та фільтрів. Минулі відповіді й слова користувача не рахуються:
+  // по пам'яті модель плутає дані, а на «правда, що пробіг 90 000?» просто погоджується.
+  const sources = [JSON.stringify(turn.filters), ...toolCalls.map((call) => JSON.stringify(call.result))];
+  const unknown = unknownNumbers(text, sources, turn.details.length ? turn.details : turn.list?.cars);
+  const searchClaim = toolCalls.length ? null : text.match(SEARCH_CLAIM)?.[0]; // «не знайдено», хоча пошуку не було
+  if (unknown.length || searchClaim) {
+    return {
+      code: 'unverified_facts',
+      message: `Цього немає в результатах інструментів: ${[...unknown, searchClaim].filter(Boolean).join(', ')}. Спершу виклич search_cars або get_car, а потім відповідай лише за їхніми даними.`,
+      fallback: 'Не вдалося підтвердити відповідь даними оголошень. Уточніть, будь ласка, марку, модель або бюджет.',
+    };
+  }
+  return null;
+}
+
+const ASKS_TO_CONFIRM = /підтвердіть|підтверди(?!\p{L})|підтверджуєте|(?<!після (?:вашого )?)підтвердження|менеджер/iu;
+const ABOUT_BOOKING = /заявк|огляд|осмотр|(?<!\p{L})(ви|вас|вы)(?!\p{L})/iu;
+// «створено», «оформив», «записані». Але не «створити» й «оформлення»: це ще не звіт про зроблене.
+const DONE =
+  /(?<!\p{L})(?!\p{L}*(?:ти|ть|ння)(?!\p{L}))(створ|оформ|прийнят(?!н)|прийня[вл]|принят|надісла|відправ|передан|записа|зареєстр|заплан|заброн|підтвердж|созда|готова(?!\p{L}))/iu;
+const NOT_YET = /(?<!\p{L})(не|буде|щоб|якщо|після)(?!\p{L})/iu;
+
+// «Заявку створено», «ви записані на огляд», «підтвердіть запис». Але не «заявку ще не створено».
+export function claimsBooking(text, { pending, requests }) {
+  if (!pending && !requests.length && hasPhone(text)) return true; // модель переказує заявку, якої немає
+  return text.split(/[.!?\n]/).some((s) => ASKS_TO_CONFIRM.test(s) || (ABOUT_BOOKING.test(s) && DONE.test(s) && !NOT_YET.test(s)));
+}
+
+// Числа, які можна звірити з даними: «$17 900», «17,9 тис.», «214 000 км», «3.0 л», «258 к.с.», «2013».
+const NUMBER =
+  /(?<![\p{L}\d])(\$\s?)?(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?!\d)|\d+(?:[.,]\d+)?)(\s?(?:тис|тыс)[\p{L}.]*|k(?!\p{L}))?([\s-]?(?:\$(?!\s?\d)|usd|дол|бакс|у\.\s?о|грн|₴|€|євр|км|km|кілом|килом|(?:л|к\.?\s?с|hp)(?!\p{L})|літр|литр))?/giu;
+
+export function numbers(text) {
+  return [...text.matchAll(NUMBER)].map(([raw, dollar, digits, thousands, suffix = '']) => {
+    const number = /[ \u00a0\u202f.,]\d{3}/.test(digits) ? Number(digits.replace(/\D/g, '')) : Number(digits.replace(',', '.'));
+    const value = thousands ? Math.round(number * 1000) : number;
+    let unit = null; // дрібні числа без одиниць не перевіряємо: «5 авто», «id 101»
+    if (/км|km|кілом|килом/i.test(suffix)) unit = 'km';
+    else if (/^[\s-]?(л|к|hp)/i.test(suffix)) unit = 'engine';
+    else if (dollar || suffix) unit = 'money';
+    else if (thousands || value >= 2100) unit = 'amount'; // «90 тисяч», «9 500»: ціна або пробіг
+    else if (Number.isInteger(value) && value >= 1950) unit = 'year';
+    return { raw: raw.trim(), value, unit };
+  });
+}
+
+// Числа, яких немає ні в джерелах, ні серед різниць між показаними авто.
+// Округлення до тисячі («близько $18 000») допускаємо в межах 3 %.
+export function unknownNumbers(text, sources, cars = []) {
+  const known = sources.flatMap(numbers).map((n) => ({ value: n.value, unit: n.unit === 'year' ? 'year' : 'any' }));
+  for (const a of cars) {
+    for (const b of cars) {
+      known.push({ value: a.price_usd - b.price_usd, unit: 'money' }, { value: a.mileage_km - b.mileage_km, unit: 'km' });
+    }
+  }
+  const isKnown = ({ value, unit }) =>
+    known.some((k) => {
+      if (unit === 'year' || k.unit === 'year') return unit === k.unit && value === k.value;
+      if (k.unit !== 'any' && unit !== 'amount' && unit !== k.unit) return false;
+      return value === k.value || (value % 1000 === 0 && Math.abs(k.value - value) <= k.value * 0.03);
+    });
+
+  // Запитання не перевіряємо: «Пошукати до $25 000?» — це пропозиція, а не факт про авто.
+  const statements = text.split(/(?<=[.!?])\s+|\n/).filter((s) => !s.trim().endsWith('?')).join('\n');
+  return numbers(statements.replace(PHONE_LIKE, (match) => (normalizePhone(match) ? '' : match)))
+    .filter((n) => n.unit && !(n.unit === 'km' && n.value < 1000) && !isKnown(n)) // «6 л на 100 км»: 100 км — не пробіг
+    .map((n) => n.raw);
+}

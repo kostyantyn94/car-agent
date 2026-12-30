@@ -4,17 +4,18 @@ import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
 import { FILTER_KEYS, mergeFilters } from './filters.js';
 import { parseJson } from './json.js';
-import { brandKey, modelName, normalizePhone } from './normalize.js';
+import { modelName, normalizePhone, splitName } from './normalize.js';
 import { emptyAdvice, mileage } from './render.js';
 
 const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
-const FUEL_ALIASES = {
+const FUEL_ALIASES = new Map(Object.entries({
   бензин: 'petrol', gasoline: 'petrol', дизель: 'diesel', гібрид: 'hybrid', гибрид: 'hybrid', електро: 'electric', электро: 'electric',
-};
+}));
 
 // Дешеві моделі часто передають "20 000" замість 20000. Таке число однозначне, приймаємо.
 // "багато" лишається рядком і не проходить перевірку.
 const toNumber = (v) => (typeof v === 'string' && /^\$?\s*\d[\d\s,]*$/.test(v) ? Number(v.replace(/\D/g, '')) : v);
+const toFuel = (v) => (typeof v === 'string' ? (FUEL_ALIASES.get(v.toLowerCase()) ?? v.toLowerCase()) : v);
 const int = (min, max) => z.preprocess(toNumber, z.number().int().min(min).max(max));
 const text = z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string().trim().min(1).max(60));
 const carId = int(1, 2_147_483_647);
@@ -29,7 +30,7 @@ const schemas = {
     price_from: int(1, 10_000_000).optional(),
     price_to: int(1, 10_000_000).optional(),
     mileage_to: int(1, 5_000_000).optional(),
-    fuel: z.preprocess((v) => FUEL_ALIASES[String(v).toLowerCase()] ?? String(v).toLowerCase(), z.enum(FUELS)).optional(),
+    fuel: z.preprocess(toFuel, z.enum(FUELS)).optional(),
     clear_filters: z.array(z.enum([...FILTER_KEYS, 'all'])).optional(),
     sort: z.enum(SORTS).optional(),
     show_more: z.boolean().optional(),
@@ -43,7 +44,7 @@ const tool = (name, description, properties, required = []) => ({
   type: 'function',
   function: { name, description, parameters: { type: 'object', properties, required } },
 });
-const POSITION = { type: 'integer', description: 'Номер в останній видачі: «перший» = 1, «третій» = 3' };
+const POSITION = { type: 'integer', description: 'Номер у видачі, яку бачить користувач: «перший» = 1, «третій» = 3' };
 
 export const toolDefinitions = [
   tool('search_cars', 'Шукає авто в продажу, повертає до 5. Передавай лише фільтри, які змінилися в цьому повідомленні: решта зберігається.', {
@@ -64,7 +65,7 @@ export const toolDefinitions = [
   }),
   tool('get_car', 'Повні дані одного авто. Передай position або id.', {
     position: POSITION,
-    id: { type: 'integer', description: 'id авто, якщо користувач назвав його' },
+    id: { type: 'integer', description: 'id авто з результату пошуку або з повідомлення користувача' },
   }),
   tool('get_model_summary', 'Які двигуни, роки й ціни є в оголошеннях певної моделі. Для загальних запитань; пошук не змінює.', {
     brand: { type: 'string' }, model: { type: 'string' },
@@ -76,23 +77,32 @@ export const toolDefinitions = [
   }, ['phone']),
 ];
 
-// Видача, на яку посилаються «перший» і «другий»: пошук у цьому ж повідомленні або збережена в БД.
-export const currentResults = (turn) =>
-  turn.view?.type === 'search' && turn.view.cars.length
-    ? { ids: turn.view.cars.map((car) => car.id), sort: turn.view.sort, page: turn.view.page }
-    : turn.lastSearch;
+const idsOf = (list) => list?.cars.map((car) => car.id) ?? [];
+
+// Що означатимуть «перший» і «покажи ще» після цієї відповіді. Порожній пошук попередню видачу не стирає.
+export const searchToRemember = ({ list, lastSearch }) =>
+  list?.cars.length ? { ids: idsOf(list), filters: list.filters, sort: list.sort, page: list.page } : lastSearch;
+
+// «Перший» — це позиція у видачі, яку бачить користувач. Якщо в цьому ж повідомленні був ще один пошук,
+// номер неоднозначний: код не вгадує, а просить модель передати id.
+function carIdAt(place, { list, lastSearch }) {
+  const seen = lastSearch?.ids ?? [];
+  const found = idsOf(list);
+  const [a, b] = [seen[place - 1], found[place - 1]];
+  if (a && b && a !== b) {
+    throw new ToolError('ambiguous_position', `Номер ${place} у видачі, яку бачить користувач, — це id ${a}, а в новому пошуку — id ${b}. Передай потрібний id.`);
+  }
+  if (!a && !b) {
+    const size = (found.length ? found : seen).length;
+    throw new ToolError('position_not_found', size ? `В останній видачі лише ${size} авто, номера ${place} немає.` : 'Видачі ще не було, спочатку знайди авто.');
+  }
+  return a ?? b;
+}
 
 async function resolveCar({ id, position: place }, turn, cars) {
-  let wanted = id;
-  if (place) {
-    const ids = currentResults(turn)?.ids ?? [];
-    wanted = ids[place - 1];
-    if (!wanted) {
-      throw new ToolError('position_not_found', ids.length ? `В останній видачі лише ${ids.length} авто, номера ${place} немає.` : 'Видачі ще не було, спочатку знайди авто.');
-    }
-    if (id && id !== wanted) throw new ToolError('invalid_arguments', `Номер ${place} у видачі — це id ${wanted}, а не ${id}. Передай щось одне.`);
-  }
-  if (!wanted) throw new ToolError('invalid_arguments', 'Передай position або id авто.');
+  if (!id && !place) throw new ToolError('invalid_arguments', 'Передай position або id авто.');
+  const wanted = place ? carIdAt(place, turn) : id;
+  if (id && id !== wanted) throw new ToolError('invalid_arguments', `Номер ${place} у видачі — це id ${wanted}, а не ${id}. Передай щось одне.`);
   const [car] = await cars.getMany([wanted]);
   if (!car) throw new ToolError('car_not_found', `Авто з id ${wanted} немає. Візьми авто з останньої видачі.`);
   return car;
@@ -107,21 +117,29 @@ const forModel = (car) => ({
 // turn — робочий стан одного повідомлення. Інструменти змінюють лише його,
 // а в базу він потрапляє однією транзакцією, коли відповідь готова.
 const handlers = {
-  async search_cars({ clear_filters: clear = [], sort: newSort, show_more: showMore, ...changes }, turn, cars) {
+  async search_cars({ clear_filters: clear = [], sort: newSort, show_more: showMore, ...args }, turn, cars) {
+    const changes = { ...args, ...splitName(args) };
     if (changes.model && !changes.brand) {
-      const brands = await cars.brandsOfModel(changes.model);
+      const brands = await cars.brandsOfModel(changes.model); // «а тепер A6» після BMW
       if (brands.length === 1) [changes.brand] = brands;
     }
     const { filters, notes } = mergeFilters(turn.filters, changes, clear);
-    const previous = currentResults(turn);
-    const sort = newSort ?? (clear.includes('all') ? null : previous?.sort) ?? 'newest';
-    const isNextPage = showMore && previous && sort === previous.sort && isDeepStrictEqual(filters, turn.filters);
-    const page = isNextPage ? previous.page + 1 : 1;
+    // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову.
+    // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.
+    if (turn.list && Object.entries(turn.filters).some(([key, value]) => filters[key] !== value)) {
+      throw new ToolError('search_already_done', 'Пошук за цим повідомленням уже виконано, не змінюй його умов. Відповідай за результатом або запитай користувача, що змінити. Дві моделі порівнює get_model_summary.');
+    }
+
+    const last = turn.lastSearch;
+    const sort = newSort ?? turn.list?.sort ?? (clear.includes('all') ? null : last?.sort) ?? 'newest';
+    // Рахуємо від сторінки, яку бачив користувач: повторний виклик не перегорне її двічі.
+    const isNextPage = showMore && last && sort === last.sort && isDeepStrictEqual(filters, last.filters);
+    const page = isNextPage ? last.page + 1 : 1;
 
     const found = await cars.search(filters, { sort, page });
-    turn.filters = filters;
     const advice = found.total === 0 ? emptyAdvice(filters, await cars.explainEmpty(filters)) : null;
-    turn.view = { type: 'search', ...found, filters, sort, page, first: (page - 1) * PAGE_SIZE + 1, advice };
+    turn.filters = filters;
+    turn.list = { ...found, filters, sort, page, first: (page - 1) * PAGE_SIZE + 1, advice };
     return {
       filters,
       total: found.total,
@@ -134,28 +152,23 @@ const handlers = {
   async get_car(args, turn, cars) {
     const car = await resolveCar(args, turn, cars);
     if (car.status !== 'active') throw new ToolError('car_sold', `Авто ${car.id} (${car.brand} ${car.model}, ${car.year}) уже продане.`);
-    // Якщо в цьому ж повідомленні був пошук, користувач бачить його видачу, а не окрему картку.
-    if (turn.view?.type !== 'search') {
-      const shown = turn.view?.cars ?? [];
-      turn.view = { type: 'details', cars: [...shown.filter((c) => c.id !== car.id), car] };
-    }
+    turn.details = [...turn.details.filter((c) => c.id !== car.id), car];
     return { ...forModel(car), seller_description: car.description };
   },
 
-  async get_model_summary({ brand, model }, _turn, cars) {
-    const variants = await cars.modelSummary(brandKey(brand), modelName(model));
-    if (!variants.length) throw new ToolError('no_listings', `Оголошень ${brand} ${model} зараз немає, тому даних про двигуни теж немає.`);
+  async get_model_summary(args, _turn, cars) {
+    const { brand, model } = splitName(args);
+    const variants = model ? await cars.modelSummary(brand, modelName(model)) : [];
+    if (!variants.length) throw new ToolError('no_listings', `Оголошень ${args.brand} ${args.model} зараз немає, тому даних про двигуни теж немає.`);
     return { source: 'лише активні оголошення в нашій базі, не каталог виробника', variants };
   },
 
   async create_viewing_request(args, turn, cars) {
-    if (turn.booking) {
-      turn.booking.more = true;
-      throw new ToolError('one_request_at_a_time', 'За одне повідомлення оформлюємо одну заявку.');
-    }
-    // Після згоди користувача аргументи моделі нічого не вирішують: беремо саме те, що він підтвердив.
-    const car = turn.confirmed ? turn.pending.car : await resolveCar({ id: args.car_id, position: args.position }, turn, cars);
-    const phone = turn.confirmed ? turn.pending.phone : userPhone(args.phone, turn);
+    if (turn.booking) throw new ToolError('one_request_at_a_time', 'За одне повідомлення оформлюємо одну заявку.');
+    const car = await resolveCar({ id: args.car_id, position: args.position }, turn, cars);
+    const phone = normalizePhone(args.phone);
+    if (!phone) throw new ToolError('invalid_phone', 'Некоректний номер. Попроси телефон у форматі +380XXXXXXXXX.');
+    if (!turn.userPhones.includes(phone)) throw new ToolError('phone_not_from_user', 'Користувач не називав цього номера. Попроси його телефон.');
 
     let status = turn.confirmed ? 'created' : 'confirm';
     if (turn.requests.some((r) => r.car_id === car.id && r.phone === phone)) status = 'exists';
@@ -164,13 +177,6 @@ const handlers = {
     return { status, car_id: car.id, phone };
   },
 };
-
-function userPhone(raw, turn) {
-  const phone = normalizePhone(raw);
-  if (!phone) throw new ToolError('invalid_phone', 'Некоректний номер. Попроси телефон у форматі +380XXXXXXXXX.');
-  if (!turn.userDigits.includes(phone.slice(-9))) throw new ToolError('phone_not_from_user', 'Користувач не називав цього номера. Попроси його телефон.');
-  return phone;
-}
 
 // Повертає результат для моделі. Помилки моделі (не той інструмент, погані аргументи, вигаданий id)
 // теж є результатом: модель бачить пояснення і може виправитися, а стан діалогу не змінюється.
@@ -188,6 +194,11 @@ export async function runTool(name, rawArgs, turn, cars) {
   }
 }
 
+// Слабкі моделі заповнюють усі поля: null, "", 0, false і [] означають у них «не вказано»
+// (Number() перетворює кожне з них на 0). Те саме з "any" і "null". Фільтр це не скасовує: для цього є clear_filters.
+const PLACEHOLDER = /^(any|all|none|null|undefined|n\/a|-|будь-як\p{L}*|люб\p{L}+)$/iu;
+const isCancelAttempt = (v) => v === null || (typeof v === 'string' && PLACEHOLDER.test(v.trim()));
+
 function parseArgs(name, rawArgs, turn) {
   let input;
   try {
@@ -198,16 +209,19 @@ function parseArgs(name, rawArgs, turn) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw new ToolError('invalid_arguments', 'Аргументи мають бути об\'єктом.');
   }
-  // Слабкі моделі заповнюють усі поля: null, "", 0, false і [] означають у них «не вказано».
-  // Number() перетворює кожне з них на 0. Фільтр це не скасовує: для цього є clear_filters.
-  const given = Object.fromEntries(Object.entries(input).filter(([, v]) => Number(v) !== 0));
+  const given = Object.fromEntries(Object.entries(input).filter(([, v]) => Number(v) !== 0 && !isCancelAttempt(v)));
   const parsed = schemas[name].safeParse(given);
   if (!parsed.success) {
     const details = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new ToolError('invalid_arguments', `${details}. Стан пошуку не змінено.`);
   }
-  const ignored = Object.keys(input)
-    .filter((key) => !Object.hasOwn(schemas[name].shape, key) || (input[key] === null && turn.filters[key] != null))
-    .map((key) => (input[key] === null ? `${key}: фільтр діє далі; щоб скасувати, передай clear_filters` : `${key}: такого параметра немає`));
+
+  const ignored = [];
+  for (const [key, value] of Object.entries(input)) {
+    if (!Object.hasOwn(schemas[name].shape, key)) ignored.push(`${key}: такого параметра немає`);
+    else if (isCancelAttempt(value) && turn.filters[key] && !parsed.data.clear_filters?.includes(key)) {
+      ignored.push(`${key}: фільтр діє далі; щоб скасувати, передай clear_filters`);
+    }
+  }
   return { args: parsed.data, ignored };
 }
