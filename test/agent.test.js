@@ -40,6 +40,22 @@ test('фільтри накопичуються між повідомлення�
   assert.deepEqual(res.body.filters, { brand: 'audi', model: 'a6' });
 });
 
+test('порівняння рахує код, переліки моделі до користувача не доходять', async () => {
+  const chat = await chatWithResults();
+  llm.script(
+    call(['get_car', { position: 1 }], ['get_car', { position: 3 }]),
+    say('**Порівняння:**\n- Перший: $19 800, Одеса\n- Другий дешевший\n\nЯкщо важливий бюджет, беріть старіше авто.'),
+  );
+  const { body } = await chat.send('Порівняй перший і третій');
+  assert.deepEqual(body.cars.map((car) => car.id), [102, 103]);
+  assert.match(body.message.text, /^Якщо важливий бюджет, беріть старіше авто\.\n\nДані з оголошення:\n• BMW X5 \(F15\), 2014/);
+  assert.match(body.message.text, /\n\nНайдешевше: BMW X5, 2012 \(\$15 400\)\. Найновіше: BMW X5 \(F15\), 2014\. Найменший пробіг: BMW X5 \(F15\), 2014 \(187 000 км\)\.$/);
+
+  llm.script(call(['get_car', { id: 108 }], ['get_car', { id: 110 }]), say('Ось обидва.'));
+  const unknown = (await chat.send('Порівняй 108 і 110')).body.message.text; // у 110 пробігу немає: переможця за пробігом теж немає
+  assert.match(unknown, /Найдешевше: Audi A6, 2012 \(\$12 300\)\. Найновіше: Audi A6, 2013\.$/);
+});
+
 test('бюджет і марку змінює користувач, а не модель', async () => {
   const chat = await chatWithResults();
   llm.script(call(['search_cars', { brand: 'Audi', model: 'A6', price_to: 13899 }]), say('Ось Audi A6.'));
@@ -405,9 +421,7 @@ test('загальне запитання про модель не змінює 
   const chat = await chatWithResults();
   llm.script(call(['get_model_summary', { brand: 'Toyota', model: 'Camry' }]), say('Є два двигуни:\n| бензин | 2.5 |\n| гібрид | 2.5 |'));
   const res = await chat.send('Які двигуни бувають у Toyota Camry?');
-  assert.equal(res.body.message.text, `Є два двигуни:
-
-Що є в наших оголошеннях:
+  assert.equal(res.body.message.text, `Що є в наших оголошеннях:
 • Toyota Camry, бензин 2.5 л — оголошень: 3, рік 2012–2020, ціна $11 200–$25 800
 • Toyota Camry, гібрид 2.5 л — оголошень: 1, рік 2018, ціна $21 500`); // таблицю модель намалювала сама, факти друкує код
   assert.deepEqual([ids(res), res.body.filters], [[], { brand: 'bmw', model: 'x5', price_to: 20000 }]);

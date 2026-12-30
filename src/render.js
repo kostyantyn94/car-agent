@@ -23,6 +23,20 @@ export function carLine(car) {
   return `${carName(car)} — ${facts.filter(Boolean).join(', ')}`;
 }
 
+// Хто дешевший, новіший і менше їздив. Рахує код: модель у висновках плутається («17 900 проти 13 900, перший дешевший»).
+export function comparison(cars) {
+  const least = (label, values, show = () => '') => {
+    const min = Math.min(...values); // якщо серед значень є NaN, то й min — NaN, переможця немає
+    const winners = cars.filter((_, i) => values[i] === min);
+    return winners.length && winners.length < cars.length ? `${label}: ${winners.map(carName).join('; ')}${show(min)}.` : '';
+  };
+  return [
+    least('Найдешевше', cars.map((car) => car.price_usd), (n) => ` (${price(n)})`),
+    least('Найновіше', cars.map((car) => -car.year)),
+    least('Найменший пробіг', cars.map((car) => (car.mileage_claimed_km ? NaN : car.mileage_km ?? NaN)), (n) => ` (${group(n)} км)`),
+  ].filter(Boolean).join(' ');
+}
+
 const span = (min, max, format = String) => (min === max ? format(min) : `${format(min)}–${format(max)}`);
 
 // Рядок зведення: одна модель з одним двигуном.

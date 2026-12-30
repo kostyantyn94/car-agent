@@ -82,7 +82,7 @@ export function claimsBooking(text, { pending, requests }) {
 const NUMBER =
   /(?<![\p{L}\d])(\$\s?)?(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?!\d)|\d+(?:[.,]\d+)?)(\s?(?:тис|тыс)[\p{L}.]*|k(?!\p{L}))?([\s-]?(?:\$(?!\s?\d)|usd|дол|бакс|у\.\s?о|грн|₴|€|євр|км|km|кілом|килом|(?:л|к\.?\s?с|hp)(?!\p{L})|літр|литр))?/giu;
 
-export function numbers(text) {
+function numbers(text) {
   return [...text.matchAll(NUMBER)].map(([raw, dollar, digits, thousands, suffix = '']) => {
     const number = /[ \u00a0\u202f.,]\d{3}/.test(digits) ? Number(digits.replace(/\D/g, '')) : Number(digits.replace(',', '.'));
     const value = thousands ? Math.round(number * 1000) : number;
