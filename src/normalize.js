@@ -46,19 +46,23 @@ export function brandKey(input) {
 
 export const brandLabel = (key) => BRANDS[key]?.label ?? key;
 
-export function modelKey(input) {
+// Назва моделі для стану фільтрів: «CR-V» → «cr-v», «Х5» → «x5».
+export function modelName(input) {
   const value = clean(input)
     .replace(/[()]/g, ' ')
     .replace(/[-\s]*(class|klasse|клас|класс)$/, '')
-    .replace(/[-\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
   if (MODELS[value]) return MODELS[value];
   // Літери замінюємо лише в коротких кодах моделі (Х5, А6, С 200), а не у звичайних словах.
   return value
-    .split(' ')
+    .split(/([\s-])/)
     .map((token) => (/\d/.test(token) || token.length <= 2 ? [...token].map((c) => LOOKALIKES[c] ?? c).join('') : token))
-    .join(' ');
+    .join('');
 }
+
+// Ключ для порівняння: дефіс і пробіл рівнозначні.
+export const modelKey = (input) => modelName(input).replace(/[-\s]+/g, ' ').trim();
 
 // Напис для показу: латиниця, якщо продавець написав кирилицею; інакше його власний варіант.
 export function modelLabel(raw) {
