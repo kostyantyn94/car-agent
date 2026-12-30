@@ -1,0 +1,765 @@
+{
+  "summary": {
+    "label": "after-fixes",
+    "date": "2026-12-30T13:52:29.830Z",
+    "models": [
+      "gpt-oss:20b"
+    ],
+    "passed": 21,
+    "dialogs": 21,
+    "messages": 39,
+    "llm_calls": 78,
+    "tokens": {
+      "prompt": 134850,
+      "completion": 11340
+    },
+    "wall_seconds": 40,
+    "concurrency": 4
+  },
+  "results": [
+    {
+      "name": "Рік переживає зміну моделі",
+      "passed": true,
+      "seconds": 7,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6678,
+        "completion": 481
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "BMW X5 від 2015 року до 20 тисяч",
+          "assistant": "За цими умовами нічого не знайдено.\n\nУмови пошуку: BMW X5, рік від 2015, ціна до $20 000; спершу новіші. Знайдено: 0.\n\nСкільки авто знайдеться, якщо прибрати одну умову: марка — 21, модель — 1, рік від — 4, ціна до — 1.",
+          "seconds": 4.3,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":20000,\"show_more\":false,\"sort\":\"\",\"year_from\":2015,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "А тепер Audi A6",
+          "assistant": "Ось що знайшлося.\n\n1. Audi A6, 2015 — $18 600, 168 000 км, бензин 2.0 л, автомат, Тернопіль\n\nУмови пошуку: Audi A6, рік від 2015, ціна до $20 000; спершу новіші. Знайдено: 1.",
+          "seconds": 2.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Audi\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"A6\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Скасування фільтра",
+      "passed": true,
+      "seconds": 7.8,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6797,
+        "completion": 539
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди Skoda Octavia, дизель",
+          "assistant": "Якщо потрібні інші параметри (рік, пробіг, ціна), уточніть.\n\n1. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n2. Skoda Octavia, 2014 — $9 900, 197 000 км, дизель 1.6 л, механіка, Суми\n\nУмови пошуку: Skoda Octavia, дизель; спершу новіші. Знайдено: 2.",
+          "seconds": 4,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Skoda\",\"clear_filters\":[],\"fuel\":\"diesel\",\"mileage_to\":null,\"model\":\"Octavia\",\"price_from\":null,\"price_to\":null,\"show_more\":false,\"sort\":\"\",\"year_from\":null,\"year_to\":null})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Пальне не важливе, покажи всі",
+          "assistant": "Ось що знайшлося.\n\n1. Skoda Octavia, 2019 — $16 800, 118 000 км, бензин 1.4 л, автомат, Чернівці\n2. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n3. Skoda Octavia, 2014 — $9 900, 197 000 км, дизель 1.6 л, механіка, Суми\n\nУмови пошуку: Skoda Octavia; спершу новіші. Знайдено: 3.",
+          "seconds": 3.9,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Skoda\",\"model\":\"Octavia\",\"clear_filters\":[\"fuel\"]})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Усі BMW замість X5",
+      "passed": true,
+      "seconds": 10.3,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 7103,
+        "completion": 735
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди BMW X5 до 20 тисяч",
+          "assistant": "Якщо потрібен інший рік, пробіг чи тип палива, уточніть.\n\n1. BMW X5 (F15), 2014 — $19 800, 187 000 км, дизель 3.0 л, автомат, Львів\n2. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n3. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n4. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW X5, ціна до $20 000; спершу новіші. Знайдено: 4.",
+          "seconds": 5.1,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":20000,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Покажи всі BMW, бюджет той самий",
+          "assistant": "Ось що знайшлося.\n\n1. BMW 520, 2016 — $19 200, 176 000 км, дизель 2.0 л, автомат, Вінниця\n2. BMW X5 (F15), 2014 — $19 800, 187 000 км, дизель 3.0 л, автомат, Львів\n3. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n4. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n5. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW, ціна до $20 000; спершу новіші. Знайдено: 5.",
+          "seconds": 5.1,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"bmw\",\"clear_filters\":[\"model\"],\"price_to\":20000})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Модель із літерою двигуна",
+      "passed": true,
+      "seconds": 2.7,
+      "llm_calls": 2,
+      "tokens": {
+        "prompt": 3131,
+        "completion": 173
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Шукаю BMW 520d",
+          "assistant": "Якщо потрібні інші варіанти, уточніть бюджет, рік або пробіг.\n\n1. BMW 520, 2016 — $19 200, 176 000 км, дизель 2.0 л, автомат, Вінниця\n\nУмови пошуку: BMW 520; спершу новіші. Знайдено: 1.",
+          "seconds": 2.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"model\":\"520d\"})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Щось дешевше",
+      "passed": true,
+      "seconds": 7.8,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 7044,
+        "completion": 573
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди Toyota",
+          "assistant": "Найбільше 6 авто Toyota в нашій базі. Якщо потрібен конкретний варіант, скажіть модель, рік або інші критерії.\n\n1. Toyota Camry, 2020 — $25 800, 71 000 км, бензин 2.5 л, автомат, Дніпро\n2. Toyota Corolla, 2018 — $14 300, 97 000 км, бензин 1.6 л, механіка, Житомир\n3. Toyota Camry, 2018 — $21 500, 112 000 км, гібрид 2.5 л, автомат, Київ\n4. Toyota RAV4, 2017 — $20 400, 126 000 км, бензин 2.0 л, автомат, Львів\n5. Toyota Camry, 2016 — $16 900, 143 000 км, бензин 2.5 л, автомат, Одеса\n\nУмови пошуку: Toyota; спершу новіші. Знайдено: 6, показано 1–5.",
+          "seconds": 4.1,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Toyota\"})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Дай щось дешевше",
+          "assistant": "Ось що знайшлося.\n\n1. Toyota Camry, 2012 — $11 200, 228 000 км, бензин 2.5 л, автомат, Полтава\n\nУмови пошуку: Toyota, ціна до $14 299; спершу новіші. Знайдено: 1.",
+          "seconds": 3.7,
+          "steps": [
+            "llm",
+            "search_cars({\"price_to\":14299})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Покажи ще",
+      "passed": true,
+      "seconds": 10.2,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 7209,
+        "completion": 755
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Які є авто до 20 тисяч?",
+          "assistant": "Ось що знайшлося.\n\n1. Skoda Octavia, 2019 — $16 800, 118 000 км, бензин 1.4 л, автомат, Чернівці\n2. Nissan Leaf, 2018 — $12 700, 83 000 км, електро, автомат, Київ\n3. Toyota Corolla, 2018 — $14 300, 97 000 км, бензин 1.6 л, механіка, Житомир\n4. Hyundai Tucson, 2018 — $17 600, 104 000 км, бензин 1.6 л, автомат, Миколаїв\n5. Volkswagen Passat, 2018 — $17 900, 139 000 км, дизель 2.0 л, автомат, Луцьк\n\nУмови пошуку: ціна до $20 000; спершу новіші. Знайдено: 31, показано 1–5.",
+          "seconds": 6.1,
+          "steps": [
+            "llm",
+            "search_cars({\"price_to\":20000})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Покажи ще",
+          "assistant": "Ось що знайшлося.\n\n1. Skoda Superb, 2018 — $19 700, 155 000 км, дизель 2.0 л, автомат, Київ\n2. Renault Megane, 2017 — $10 400, 172 000 км, дизель 1.5 л, механіка, Рівне\n3. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n4. Kia Sportage, 2017 — $16 200, 137 000 км, дизель 1.7 л, автомат, Біла Церква\n5. Subaru Forester, 2017 — $17 100, 146 000 км, бензин 2.5 л, автомат, Київ\n\nУмови пошуку: ціна до $20 000; спершу новіші. Знайдено: 31, показано 6–10.",
+          "seconds": 4.2,
+          "steps": [
+            "llm",
+            "search_cars({\"show_more\":true})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Кирилиця і пробіг",
+      "passed": true,
+      "seconds": 8.1,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6847,
+        "completion": 594
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Покажи БМВ Х5 до 16 тисяч",
+          "assistant": "Обидва авто відповідають вашому бюджету. Якщо потрібні інші варіанти або уточнення, дайте знати.\n\n1. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n2. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW X5, ціна до $16 000; спершу новіші. Знайдено: 2.",
+          "seconds": 4.8,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":16000,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Тепер ауді а6, пробіг до 200 тисяч, ціна будь-яка",
+          "assistant": "Знайдено 2 авто Audi A6 з пробігом до 200 тис. км. Перегляньте їх характеристики, щоб вибрати найкращий варіант.\n\n1. Audi A6, 2019 — $33 900, 98 000 км, дизель 2.0 л, автомат, Київ\n2. Audi A6, 2015 — $18 600, 168 000 км, бензин 2.0 л, автомат, Тернопіль\n\nУмови пошуку: Audi A6, пробіг до 200 000 км; спершу новіші. Знайдено: 2.\n\nЩе 1 авто не показано: пробіг не вказано або він суперечливий.",
+          "seconds": 3.3,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Audi\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":200000,\"model\":\"A6\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Рік переживає зміну моделі",
+      "passed": true,
+      "seconds": 6.8,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6678,
+        "completion": 481
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "BMW X5 від 2015 року до 20 тисяч",
+          "assistant": "За цими умовами нічого не знайдено.\n\nУмови пошуку: BMW X5, рік від 2015, ціна до $20 000; спершу новіші. Знайдено: 0.\n\nСкільки авто знайдеться, якщо прибрати одну умову: марка — 21, модель — 1, рік від — 4, ціна до — 1.",
+          "seconds": 4,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":20000,\"show_more\":false,\"sort\":\"\",\"year_from\":2015,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "А тепер Audi A6",
+          "assistant": "Ось що знайшлося.\n\n1. Audi A6, 2015 — $18 600, 168 000 км, бензин 2.0 л, автомат, Тернопіль\n\nУмови пошуку: Audi A6, рік від 2015, ціна до $20 000; спершу новіші. Знайдено: 1.",
+          "seconds": 2.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Audi\",\"model\":\"A6\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Скасування фільтра",
+      "passed": true,
+      "seconds": 7.6,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6822,
+        "completion": 547
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди Skoda Octavia, дизель",
+          "assistant": "Якщо потрібні інші параметри (рік, пробіг, ціна) або інше місто, дайте знати.\n\n1. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n2. Skoda Octavia, 2014 — $9 900, 197 000 км, дизель 1.6 л, механіка, Суми\n\nУмови пошуку: Skoda Octavia, дизель; спершу новіші. Знайдено: 2.",
+          "seconds": 3.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Skoda\",\"clear_filters\":[],\"fuel\":\"Diesel\",\"mileage_to\":null,\"model\":\"Octavia\",\"price_from\":null,\"price_to\":null,\"show_more\":false,\"sort\":\"\",\"year_from\":null,\"year_to\":null})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Пальне не важливе, покажи всі",
+          "assistant": "Найновіше – 2019‑річний дизель?\n\n1. Skoda Octavia, 2019 — $16 800, 118 000 км, бензин 1.4 л, автомат, Чернівці\n2. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n3. Skoda Octavia, 2014 — $9 900, 197 000 км, дизель 1.6 л, механіка, Суми\n\nУмови пошуку: Skoda Octavia; спершу новіші. Знайдено: 3.",
+          "seconds": 3.9,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"skoda\",\"model\":\"octavia\",\"clear_filters\":[\"fuel\"]})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Усі BMW замість X5",
+      "passed": true,
+      "seconds": 7.8,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 7237,
+        "completion": 586
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди BMW X5 до 20 тисяч",
+          "assistant": "Знайдено 4 автомобілі BMW X5 до 20 тисяч доларів. Перегляньте їх у списку, щоб вибрати потрібний.\n\n1. BMW X5 (F15), 2014 — $19 800, 187 000 км, дизель 3.0 л, автомат, Львів\n2. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n3. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n4. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW X5, ціна до $20 000; спершу новіші. Знайдено: 4.",
+          "seconds": 4.1,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"model\":\"X5\",\"price_to\":20000})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Покажи всі BMW, бюджет той самий",
+          "assistant": "У нашій базі є 5 BMW, що відповідають бюджету до 20 тисяч доларів. Якщо потрібна конкретна модель або інші деталі, дайте знати.\n\n1. BMW 520, 2016 — $19 200, 176 000 км, дизель 2.0 л, автомат, Вінниця\n2. BMW X5 (F15), 2014 — $19 800, 187 000 км, дизель 3.0 л, автомат, Львів\n3. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n4. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n5. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW, ціна до $20 000; спершу новіші. Знайдено: 5.",
+          "seconds": 3.8,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"\",\"price_from\":0,\"price_to\":20000,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Модель із літерою двигуна",
+      "passed": true,
+      "seconds": 2.5,
+      "llm_calls": 2,
+      "tokens": {
+        "prompt": 3131,
+        "completion": 173
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Шукаю BMW 520d",
+          "assistant": "Якщо потрібні інші варіанти, уточніть бюджет, рік або пробіг.\n\n1. BMW 520, 2016 — $19 200, 176 000 км, дизель 2.0 л, автомат, Вінниця\n\nУмови пошуку: BMW 520; спершу новіші. Знайдено: 1.",
+          "seconds": 2.5,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"model\":\"520d\"})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Щось дешевше",
+      "passed": true,
+      "seconds": 7.4,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6939,
+        "completion": 562
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди Toyota",
+          "assistant": "Якщо потрібні інші критерії, уточніть.\n\n1. Toyota Camry, 2020 — $25 800, 71 000 км, бензин 2.5 л, автомат, Дніпро\n2. Toyota Corolla, 2018 — $14 300, 97 000 км, бензин 1.6 л, механіка, Житомир\n3. Toyota Camry, 2018 — $21 500, 112 000 км, гібрид 2.5 л, автомат, Київ\n4. Toyota RAV4, 2017 — $20 400, 126 000 км, бензин 2.0 л, автомат, Львів\n5. Toyota Camry, 2016 — $16 900, 143 000 км, бензин 2.5 л, автомат, Одеса\n\nУмови пошуку: Toyota; спершу новіші. Знайдено: 6, показано 1–5.",
+          "seconds": 3.8,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Toyota\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Дай щось дешевше",
+          "assistant": "Ось що знайшлося.\n\n1. Toyota Camry, 2012 — $11 200, 228 000 км, бензин 2.5 л, автомат, Полтава\n\nУмови пошуку: Toyota, ціна до $14 299; спершу новіші. Знайдено: 1.",
+          "seconds": 3.6,
+          "steps": [
+            "llm",
+            "search_cars({\"price_to\":14299})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Покажи ще",
+      "passed": true,
+      "seconds": 11.8,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 7332,
+        "completion": 879
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Які є авто до 20 тисяч?",
+          "assistant": "Ось що знайшлося.\n\n1. Skoda Octavia, 2019 — $16 800, 118 000 км, бензин 1.4 л, автомат, Чернівці\n2. Nissan Leaf, 2018 — $12 700, 83 000 км, електро, автомат, Київ\n3. Toyota Corolla, 2018 — $14 300, 97 000 км, бензин 1.6 л, механіка, Житомир\n4. Hyundai Tucson, 2018 — $17 600, 104 000 км, бензин 1.6 л, автомат, Миколаїв\n5. Volkswagen Passat, 2018 — $17 900, 139 000 км, дизель 2.0 л, автомат, Луцьк\n\nУмови пошуку: ціна до $20 000; спершу новіші. Знайдено: 31, показано 1–5.",
+          "seconds": 6.1,
+          "steps": [
+            "llm",
+            "search_cars({\"price_to\":20000})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Покажи ще",
+          "assistant": "Ось що знайшлося.\n\n1. Skoda Superb, 2018 — $19 700, 155 000 км, дизель 2.0 л, автомат, Київ\n2. Renault Megane, 2017 — $10 400, 172 000 км, дизель 1.5 л, механіка, Рівне\n3. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n4. Kia Sportage, 2017 — $16 200, 137 000 км, дизель 1.7 л, автомат, Біла Церква\n5. Subaru Forester, 2017 — $17 100, 146 000 км, бензин 2.5 л, автомат, Київ\n\nУмови пошуку: ціна до $20 000; спершу новіші. Знайдено: 31, показано 6–10.",
+          "seconds": 5.7,
+          "steps": [
+            "llm",
+            "search_cars({\"price_to\":20000,\"show_more\":true})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Кирилиця і пробіг",
+      "passed": true,
+      "seconds": 9.3,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 7069,
+        "completion": 702
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Покажи БМВ Х5 до 16 тисяч",
+          "assistant": "Знайдено 2 авто BMW X5 до 16 000 USD.\n\n1. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n2. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW X5, ціна до $16 000; спершу новіші. Знайдено: 2.",
+          "seconds": 5.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"model\":\"X5\",\"price_to\":16000})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Тепер ауді а6, пробіг до 200 тисяч, ціна будь-яка",
+          "assistant": "Знайдено 2 авто Audi A6 з пробігом до 200 000 км.\n\n1. Audi A6, 2019 — $33 900, 98 000 км, дизель 2.0 л, автомат, Київ\n2. Audi A6, 2015 — $18 600, 168 000 км, бензин 2.0 л, автомат, Тернопіль\n\nУмови пошуку: Audi A6, пробіг до 200 000 км; спершу новіші. Знайдено: 2.\n\nЩе 1 авто не показано: пробіг не вказано або він суперечливий.",
+          "seconds": 3.6,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"audi\",\"model\":\"a6\",\"mileage_to\":200000,\"clear_filters\":[\"price_from\",\"price_to\"]})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Рік переживає зміну моделі",
+      "passed": true,
+      "seconds": 6.7,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6678,
+        "completion": 477
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "BMW X5 від 2015 року до 20 тисяч",
+          "assistant": "За цими умовами нічого не знайдено.\n\nУмови пошуку: BMW X5, рік від 2015, ціна до $20 000; спершу новіші. Знайдено: 0.\n\nСкільки авто знайдеться, якщо прибрати одну умову: марка — 21, модель — 1, рік від — 4, ціна до — 1.",
+          "seconds": 4,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":20000,\"show_more\":false,\"sort\":\"\",\"year_from\":2015,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "А тепер Audi A6",
+          "assistant": "Ось що знайшлося.\n\n1. Audi A6, 2015 — $18 600, 168 000 км, бензин 2.0 л, автомат, Тернопіль\n\nУмови пошуку: Audi A6, рік від 2015, ціна до $20 000; спершу новіші. Знайдено: 1.",
+          "seconds": 2.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Audi\",\"model\":\"A6\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Скасування фільтра",
+      "passed": true,
+      "seconds": 7.7,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6817,
+        "completion": 566
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди Skoda Octavia, дизель",
+          "assistant": "Якщо потрібні інші параметри (рік, пробіг, ціна) або інша локація, дайте знати.\n\n1. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n2. Skoda Octavia, 2014 — $9 900, 197 000 км, дизель 1.6 л, механіка, Суми\n\nУмови пошуку: Skoda Octavia, дизель; спершу новіші. Знайдено: 2.",
+          "seconds": 3.8,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Skoda\",\"clear_filters\":[],\"fuel\":\"Diesel\",\"mileage_to\":null,\"model\":\"Octavia\",\"price_from\":null,\"price_to\":null,\"show_more\":false,\"sort\":\"\",\"year_from\":null,\"year_to\":null})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Пальне не важливе, покажи всі",
+          "assistant": "Ось що знайшлося.\n\n1. Skoda Octavia, 2019 — $16 800, 118 000 км, бензин 1.4 л, автомат, Чернівці\n2. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n3. Skoda Octavia, 2014 — $9 900, 197 000 км, дизель 1.6 л, механіка, Суми\n\nУмови пошуку: Skoda Octavia; спершу новіші. Знайдено: 3.",
+          "seconds": 4,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"skoda\",\"model\":\"octavia\",\"clear_filters\":[\"fuel\"],\"fuel\":\"\",\"mileage_to\":null,\"price_from\":null,\"price_to\":null,\"show_more\":false,\"sort\":\"\",\"year_from\":null,\"year_to\":null})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Усі BMW замість X5",
+      "passed": true,
+      "seconds": 8.8,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 7160,
+        "completion": 640
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди BMW X5 до 20 тисяч",
+          "assistant": "Ось що знайшлося.\n\n1. BMW X5 (F15), 2014 — $19 800, 187 000 км, дизель 3.0 л, автомат, Львів\n2. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n3. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n4. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW X5, ціна до $20 000; спершу новіші. Знайдено: 4.",
+          "seconds": 5.5,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":20000,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Покажи всі BMW, бюджет той самий",
+          "assistant": "У нашій базі є 5 BMW, що відповідають бюджету до 20 тисяч доларів.\n\n1. BMW 520, 2016 — $19 200, 176 000 км, дизель 2.0 л, автомат, Вінниця\n2. BMW X5 (F15), 2014 — $19 800, 187 000 км, дизель 3.0 л, автомат, Львів\n3. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n4. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n5. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW, ціна до $20 000; спершу новіші. Знайдено: 5.",
+          "seconds": 3.3,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"bmw\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"\",\"price_from\":0,\"price_to\":20000,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Модель із літерою двигуна",
+      "passed": true,
+      "seconds": 2.3,
+      "llm_calls": 2,
+      "tokens": {
+        "prompt": 3131,
+        "completion": 172
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Шукаю BMW 520d",
+          "assistant": "Якщо потрібні інші варіанти, уточніть бюджет, рік або пробіг.\n\n1. BMW 520, 2016 — $19 200, 176 000 км, дизель 2.0 л, автомат, Вінниця\n\nУмови пошуку: BMW 520; спершу новіші. Знайдено: 1.",
+          "seconds": 2.3,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"model\":\"520d\"})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Щось дешевше",
+      "passed": true,
+      "seconds": 6.3,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6935,
+        "completion": 468
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Знайди Toyota",
+          "assistant": "У нашій базі є 6 авто Toyota. Якщо потрібні детальні характеристики, дай знати!\n\n1. Toyota Camry, 2020 — $25 800, 71 000 км, бензин 2.5 л, автомат, Дніпро\n2. Toyota Corolla, 2018 — $14 300, 97 000 км, бензин 1.6 л, механіка, Житомир\n3. Toyota Camry, 2018 — $21 500, 112 000 км, гібрид 2.5 л, автомат, Київ\n4. Toyota RAV4, 2017 — $20 400, 126 000 км, бензин 2.0 л, автомат, Львів\n5. Toyota Camry, 2016 — $16 900, 143 000 км, бензин 2.5 л, автомат, Одеса\n\nУмови пошуку: Toyota; спершу новіші. Знайдено: 6, показано 1–5.",
+          "seconds": 2.8,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"Toyota\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Дай щось дешевше",
+          "assistant": "Якщо потрібні інші варіанти, дай знати!\n\n1. Toyota Camry, 2012 — $11 200, 228 000 км, бензин 2.5 л, автомат, Полтава\n\nУмови пошуку: Toyota, ціна до $14 299; спершу новіші. Знайдено: 1.",
+          "seconds": 3.5,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"toyota\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"\",\"price_from\":0,\"price_to\":14299,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Покажи ще",
+      "passed": true,
+      "seconds": 7.7,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 7307,
+        "completion": 629
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Які є авто до 20 тисяч?",
+          "assistant": "До 20 тисяч доларів доступні 31 авто. Найпопулярніші – це Skoda Octavia, Nissan Leaf, Toyota Corolla, Hyundai Tucson і Volkswagen Passat.\n\n1. Skoda Octavia, 2019 — $16 800, 118 000 км, бензин 1.4 л, автомат, Чернівці\n2. Nissan Leaf, 2018 — $12 700, 83 000 км, електро, автомат, Київ\n3. Toyota Corolla, 2018 — $14 300, 97 000 км, бензин 1.6 л, механіка, Житомир\n4. Hyundai Tucson, 2018 — $17 600, 104 000 км, бензин 1.6 л, автомат, Миколаїв\n5. Volkswagen Passat, 2018 — $17 900, 139 000 км, дизель 2.0 л, автомат, Луцьк\n\nУмови пошуку: ціна до $20 000; спершу новіші. Знайдено: 31, показано 1–5.",
+          "seconds": 5.4,
+          "steps": [
+            "llm",
+            "search_cars({\"price_to\":20000})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Покажи ще",
+          "assistant": "Ось що знайшлося.\n\n1. Skoda Superb, 2018 — $19 700, 155 000 км, дизель 2.0 л, автомат, Київ\n2. Renault Megane, 2017 — $10 400, 172 000 км, дизель 1.5 л, механіка, Рівне\n3. Skoda Octavia, 2017 — $13 600, 164 000 км, дизель 1.6 л, механіка, Київ\n4. Kia Sportage, 2017 — $16 200, 137 000 км, дизель 1.7 л, автомат, Біла Церква\n5. Subaru Forester, 2017 — $17 100, 146 000 км, бензин 2.5 л, автомат, Київ\n\nУмови пошуку: ціна до $20 000; спершу новіші. Знайдено: 31, показано 6–10.",
+          "seconds": 2.2,
+          "steps": [
+            "llm",
+            "search_cars({\"show_more\":true})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Кирилиця і пробіг",
+      "passed": true,
+      "seconds": 7.4,
+      "llm_calls": 4,
+      "tokens": {
+        "prompt": 6805,
+        "completion": 608
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Покажи БМВ Х5 до 16 тисяч",
+          "assistant": "Якщо потрібні інші варіанти або інші критерії, дайте знати.\n\n1. BMW X5, 2012 — $15 400, 239 000 км, бензин 3.0 л, автомат, Одеса\n2. BMW X5, 2011 — $13 900, 268 000 км, дизель 3.0 л, автомат, Харків\n\nУмови пошуку: BMW X5, ціна до $16 000; спершу новіші. Знайдено: 2.",
+          "seconds": 5.1,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":16000,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Тепер ауді а6, пробіг до 200 тисяч, ціна будь-яка",
+          "assistant": "Ось що знайшлося.\n\n1. Audi A6, 2019 — $33 900, 98 000 км, дизель 2.0 л, автомат, Київ\n2. Audi A6, 2015 — $18 600, 168 000 км, бензин 2.0 л, автомат, Тернопіль\n\nУмови пошуку: Audi A6, пробіг до 200 000 км; спершу новіші. Знайдено: 2.\n\nЩе 1 авто не показано: пробіг не вказано або він суперечливий.",
+          "seconds": 2.3,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"audi\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":200000,\"model\":\"a6\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":0,\"year_to\":0})",
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    }
+  ]
+}
