@@ -90,8 +90,8 @@ test('користувач змінив авто або телефон до пі
 
 test('користувач змінив авто, а модель відповіла лише словами: стару заявку не створюємо', async () => {
   const { chat } = await chatWithPending();
-  llm.script(say('Гаразд, третій теж гарний варіант.'));
-  await chat.send('Краще третій');
+  llm.script(say('Гаразд, це теж гарний варіант.'));
+  assert.equal((await chat.send('Краще третій')).status, 200);
   llm.script(book({ position: 3, phone: PHONE }));
   assert.match((await chat.send('Так, підтверджую')).body.message.text, /^Перевірте.*\n.*id 103/);
   assert.deepEqual(await chat.requests(), []);

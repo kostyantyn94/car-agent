@@ -247,6 +247,12 @@ test('погані аргументи: модель бачить помилку 
   for (const m of llm.requests.at(-1).messages) for (const c of m.tool_calls ?? []) JSON.parse(c.function.arguments);
 });
 
+test('модель загорнула аргументи: {"parameters": {…}}', async () => {
+  const chat = await chatWithResults();
+  llm.script(call(['get_car', { posible_key: 'get_car', parameters: { position: 3 } }]), say('Бензин.')); // так робить gpt-oss-20b
+  assert.deepEqual(ids(await chat.send('Покажи третій')), [103]);
+});
+
 test('неіснуючий інструмент, вигаданий id, продане авто', async () => {
   const chat = await app.newChat();
   llm.script(call(['delete_all', {}], ['toString', {}]), call(['get_car', { id: 999 }], ['get_car', { id: 104 }]), say('Такого авто немає.'));
@@ -339,6 +345,10 @@ test('відповідь по пам\'яті: ціни, роки, пробіги
   assert.equal((await chat.send('Дай дешевше')).body.filters.price_to, 13899);
   llm.script(say('В оголошеннях місто не вказано.'), call(['get_car', { position: 1 }]), say('Перший продається у Львові.'));
   assert.deepEqual(ids(await chat.send('У якому місті перший?')), [102]);
+  llm.script(say('Другий BMW X5 продається у Львові.'), call(['get_car', { position: 2 }]), say('Він у Києві.')); // так помилилася gpt-oss-20b
+  assert.deepEqual(ids(await chat.send('А другий де?')), [101]);
+  llm.script(say('Можу показати й Audi.'), say('Можу показати й Audi.')); // фактів тут немає, тому вдруге приймаємо
+  assert.equal((await chat.send('Що ще вмієш?')).body.message.text, 'Можу показати й Audi.');
   llm.script(say('Ваш бюджет до $13 899, а яка марка?')); // фільтри й слова користувача повторювати можна
   assert.match((await chat.send('Який у мене бюджет?')).body.message.text, /^Ваш бюджет/);
 });

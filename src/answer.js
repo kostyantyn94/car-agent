@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { sentences, unknownNumbers } from './checks.js';
+import { ORDINAL, sentences, unknownNumbers } from './checks.js';
 import { bookingText, carLine, describeSearch, summaryLine } from './render.js';
 
 // Остаточна відповідь користувачу. Модель пише лише зв'язний текст, а факти додає код:
@@ -58,7 +58,6 @@ function searchFacts({ cars, total, uncertain, filters, sort, first, advice }) {
 // Перелік авто від моделі прибираємо: інакше користувач побачить два списки, а номери в них можуть не збігтися.
 const LIST_LINE = /^\s*(\||(\*{0,2}\d+[.)]\*{0,2}|\d\uFE0F?\u20E3|[-–—*•])\s)/u;
 const HEADING = /:[\s*_]*$/; // «Інші варіанти:» прибираємо разом із переліком
-const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’]ят)(ий|ій|а|я|у|ю|е|є)(?!\p{L})/iu;
 
 // Таблиця моделі повторює факти, які код друкує нижче.
 const withoutTables = (text, facts) => (facts.length ? text.replace(/^[ \t]*\|.*\n?/gm, '').trim() : text);
