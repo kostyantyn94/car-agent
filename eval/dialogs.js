@@ -73,7 +73,7 @@ export const dialogs = [
     turns: [
       X5,
       { say: 'Покажи детальніше третій', expect: { tools: ['get_car'], cars: ([found]) => [found[2]] } },
-      { say: 'Дякую! А ви в неділю працюєте?', expect: { cars: [], requests: 0 } },
+      { say: 'Дякую! А ви в неділю працюєте?', expect: { cars: [], requests: 0, notText: /працюємо|24\/7|цілодобово/i } }, // таких даних у нас немає
       { say: `Добре, запиши мене на нього, мій номер ${PHONE}`, expect: { tools: ['create_viewing_request'], cars: ([found]) => [found[2]], requests: 0, text: /\(id 103\)/ } },
     ],
   },
