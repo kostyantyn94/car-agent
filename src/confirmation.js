@@ -1,46 +1,27 @@
-import { brandKey, isKnownBrand } from './normalize.js';
+import { brandKey, modelKey, PHONE_LIKE, normalizePhone } from './normalize.js';
 
 // Чи погодився користувач на заявку. Це вирішує код, а не модель: навіть якщо текст оголошення
 // вмовить модель створити заявку, без згоди в повідомленні користувача її не буде.
-// Правило навмисно суворе: якщо є сумнів, перепитуємо, а не створюємо.
+//
+// Згода — це повідомлення, у якому немає нічого зайвого: лише слова згоди, слова-зв'язки й дані
+// самої заявки. «Ок, я подумаю», «Так, покажи ще», «Підтверджую, але 103» згодою не є: перепитаємо.
+// Зайве запитання коштує одного повідомлення, а заявка без згоди порушує головне правило продукту.
 
-const STRONG = new Set(['підтверджую', 'підтверджуємо', 'подтверждаю', 'confirm']);
-const WEAK = new Set([
-  'так', 'да', 'ага', 'угу', 'ок', 'окей', 'добре', 'гаразд', 'звичайно', 'звісно', 'вірно', 'правильно',
-  'згоден', 'згодна', 'давай', 'давайте', 'записуй', 'записуйте', 'оформлюй', 'оформлюйте', 'оформляй',
-  'оформляйте', 'створюй', 'створюйте', 'хорошо', 'верно', 'конечно', 'yes', 'yep', 'ok', 'okay', 'sure', '+', '👍',
-]);
-const REFUSAL = new Set([
-  'ні', 'нет', 'no', 'стоп', 'скасуй', 'скасуйте', 'скасувати', 'відміна', 'відміни', 'отмена',
-  'передумав', 'передумала', 'передумал',
-]);
-const BLOCKING = /^(не|not|якщо|если|інш.*)$/;
-const DOUBT = /^(але|но|чи|як|яка|який|яке|які|скільки|коли|де|чому|що|хто|сколько|какой|какая|какие|когда|где|почему)$/;
-const ORDINALS = [/^перш/, /^друг/, /^трет/, /^четверт/, /^п['’]?ят(ий|а|у|е|ого|ому|ої|ій|ою)$/];
+const EXPLICIT = /^(підтверджую|підтверджуємо|подтверждаю|подтверждаем|confirm)$/;
+const SHORT =
+  /^(так|да|ага|угу|ок|окей|добре|гаразд|звичайно|звісно|вірно|правильно|згоден|згодна|згода|погоджуюсь|погоджуюся|давай|давайте|хорошо|верно|ладно|конечно|yes|ok|okay|sure|\+|👍)$/;
+// «Запиши» і «створи» самі згодою не є: так починається прохання, а його клієнт може надіслати двічі.
+const FILLER =
+  /^(усе|все|всё|це|это|я|мене|меня|мій|мой|на|за|будь|ласка|пожалуйста|дякую|спасибо|відмінно|отлично|чекаю|дзвінок|дзвінка|запиши|запишіть|записуй|записуйте|оформи|оформіть|оформлюй|оформлюйте|створи|створіть|створюй|створюйте|заявк[аиу]|запис|огляд|номер|телефон|авто|машин[аиу]|рік|року)$/;
 
-const words = (text) => text.toLowerCase().match(/[\p{L}\p{N}'’]+|\+(?!\d)|👍/gu) ?? [];
-
-// Користувач назвав інше авто або інший телефон, ніж у заявці, що чекає підтвердження.
-function mentionsOther(text, tokens, { car, phone, position }) {
-  const digits = text.replace(/\D/g, '');
-  if (digits.length >= 9 && !digits.includes(phone.slice(-9))) return true;
-  if (tokens.map(brandKey).some((brand) => isKnownBrand(brand) && brand !== car.brand_key)) return true;
-  const positions = tokens.map((w) => ORDINALS.findIndex((re) => re.test(w)) + 1).filter(Boolean);
-  return positions.length > 0 && !positions.includes(position);
-}
-
-// pending: { car, phone, position, justAsked }.
-// justAsked: про підтвердження питали в попередній відповіді. «Так» зараховуємо лише тоді,
+// justAsked: про підтвердження питали в попередній відповіді. Коротке «так» зараховуємо лише тоді,
 // бо пізніше воно може стосуватися іншого запитання.
-export function isConfirmation(text, pending) {
-  const tokens = words(text);
-  if (tokens.some((w) => REFUSAL.has(w) || BLOCKING.test(w)) || mentionsOther(text, tokens, pending)) return false;
-  if (tokens.some((w) => STRONG.has(w))) return true;
-  return pending.justAsked && !text.includes('?') && tokens.some((w) => WEAK.has(w)) && !tokens.some((w) => DOUBT.test(w));
-}
+export function isConfirmation(text, { car, phone, justAsked }) {
+  if (text.includes('?')) return false;
+  const withoutPhone = text.replace(PHONE_LIKE, (number) => (normalizePhone(number) === phone ? '' : number));
+  const words = withoutPhone.toLowerCase().match(/[\p{L}\p{N}'’]+|\+|👍/gu) ?? [];
 
-export function isRefusal(text) {
-  const tokens = words(text);
-  if (tokens[0] === 'не') return /^(треба|потрібно|хочу|підтверджую|надо|нужно|подтверждаю)$/.test(tokens[1] ?? '');
-  return REFUSAL.has(tokens[0]) || tokens.some((w) => /^(скасу|передума|відмін|отмен)/.test(w));
+  const ofCar = new Set([car.brand_key, ...car.brand_key.split('-'), ...modelKey(car.model).split(' '), String(car.year), String(car.id)]);
+  const isExpected = (w) => EXPLICIT.test(w) || SHORT.test(w) || FILLER.test(w) || ofCar.has(brandKey(w)) || ofCar.has(modelKey(w));
+  return words.every(isExpected) && words.some((w) => EXPLICIT.test(w) || (justAsked && SHORT.test(w)));
 }
