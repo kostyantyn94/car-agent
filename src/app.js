@@ -58,10 +58,8 @@ export function createApp({ pool, lockPool, llm, config }) {
       key: ctx.get('Idempotency-Key').slice(0, 200) || null,
     });
 
-    // Клієнт пішов, не дочекавшись: запам'ятовуємо, щоб на повтор віддати готову відповідь.
-    const undelivered = () => setDelivered(pool, turnId, false).catch((err) => console.error(err.message));
-    if (ctx.res.closed) await undelivered();
-    else ctx.res.once('close', () => ctx.res.writableFinished || undelivered());
+    // Клієнт пішов, не дочекавшись: на повтор треба віддати готову відповідь, а не обробляти вдруге.
+    if (ctx.res.closed) await setDelivered(pool, turnId, false);
 
     if (repeated) ctx.set('Idempotent-Replay', 'true');
     ctx.body = response;
