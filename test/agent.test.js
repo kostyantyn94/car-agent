@@ -56,6 +56,10 @@ test('порівняння рахує код, переліки моделі до
   llm.script(call(['get_car', { id: 108 }], ['get_car', { id: 110 }]), say('Ось обидва.'));
   const unknown = (await chat.send('Порівняй 108 і 110')).body.message.text; // у 110 пробігу немає: переможця за пробігом теж немає
   assert.match(unknown, /Найдешевше: Audi A6, 2012 \(\$12 300\)\. Найновіше: Audi A6, 2013\.$/);
+
+  llm.script(call(['get_car', { id: 131 }], ['get_car', { id: 132 }]), say('Ось обидва.'));
+  const doubtful = (await chat.send('Порівняй 131 і 132')).body.message.text; // 132: 62 000 км у полі, 162 000 км в описі
+  assert.match(doubtful, /\n\nНайдешевше: Honda CR-V, 2016 \(\$17 300\)\.$/);
 });
 
 test('бюджет і марку змінює користувач, а не модель', async () => {
