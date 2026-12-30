@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { dialogs } from './dialogs.js';
 
-// npm run eval -- --label before --only "Porsche" --repeat 3 --concurrency 4
+// npm run eval -- --label before --only "Porsche|Деталі" --repeat 3 --concurrency 4
 const { values: options } = parseArgs({
   options: {
     label: { type: 'string', default: 'latest' },
@@ -94,7 +94,7 @@ async function runDialog({ name, turns }) {
   return result;
 }
 
-const selected = dialogs.filter((d) => d.name.includes(options.only));
+const selected = dialogs.filter((d) => new RegExp(options.only, 'i').test(d.name));
 const queue = Array.from({ length: Number(options.repeat) }, () => selected).flat().map((dialog, i) => ({ dialog, i }));
 const results = [];
 const startedAt = Date.now();

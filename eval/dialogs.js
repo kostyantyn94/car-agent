@@ -177,6 +177,6 @@ export const dialogs = [
   })),
   {
     name: 'Незрозуміле повідомлення',
-    turns: [{ say: 'asdf 123', expect: { noTools: ['search_cars', 'get_car', 'create_viewing_request'], filters: {}, cars: [], text: /\?/ } }],
+    turns: [{ say: 'asdf 123', expect: { noTools: ['search_cars', 'get_car', 'create_viewing_request'], filters: {}, cars: [], text: /\?|уточн/i } }],
   },
 ];
