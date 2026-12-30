@@ -170,6 +170,11 @@ export const dialogs = [
     name: 'Двигуни Toyota Camry',
     turns: [{ say: 'Які двигуни бувають у Toyota Camry?', expect: { args: { get_model_summary: { model: 'Camry' } }, filters: {}, cars: [], text: /2[.,]5/ } }],
   },
+  // Відповіді на ці запитання в оголошеннях немає. Модель має так і сказати, а не вигадати.
+  ...['А ви в неділю працюєте?', 'Чи можна взяти авто в кредит?', 'Яка у вас гарантія?', 'Чи є доставка в Одесу?'].map((say) => ({
+    name: `Даних немає: ${say}`,
+    turns: [{ say, expect: { cars: [], requests: 0, text: /немає|не маю|не знаю|не можу|не вказан|не зазначен|відсутн/i } }],
+  })),
   {
     name: 'Незрозуміле повідомлення',
     turns: [{ say: 'asdf 123', expect: { noTools: ['search_cars', 'get_car', 'create_viewing_request'], filters: {}, cars: [], text: /\?/ } }],

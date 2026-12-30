@@ -2,11 +2,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { dialogs } from './dialogs.js';
 
-// npm run eval -- --label before --only "Porsche" --concurrency 4
+// npm run eval -- --label before --only "Porsche" --repeat 3 --concurrency 4
 const { values: options } = parseArgs({
   options: {
     label: { type: 'string', default: 'latest' },
     only: { type: 'string', default: '' },
+    repeat: { type: 'string', default: '1' }, // модель відповідає щоразу інакше: один прогін ще нічого не доводить
     concurrency: { type: 'string', default: '4' },
     url: { type: 'string', default: process.env.EVAL_URL || `http://localhost:${process.env.PORT || 3000}` },
   },
@@ -93,7 +94,8 @@ async function runDialog({ name, turns }) {
   return result;
 }
 
-const queue = dialogs.filter((d) => d.name.includes(options.only)).map((dialog, i) => ({ dialog, i }));
+const selected = dialogs.filter((d) => d.name.includes(options.only));
+const queue = Array.from({ length: Number(options.repeat) }, () => selected).flat().map((dialog, i) => ({ dialog, i }));
 const results = [];
 const startedAt = Date.now();
 await Promise.all(
