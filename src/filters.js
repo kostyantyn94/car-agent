@@ -28,6 +28,31 @@ const CANCELLED = FILTER_WORDS.map(([word, keys]) => ({
 
 export const cancelledByUser = (text) => CANCELLED.filter(({ pattern }) => pattern.test(text)).flatMap(({ keys }) => keys);
 
+// Межі ціни, року й пробігу задає користувач. Модель інколи бере число з показаного списку або з підказки в промпті:
+// так після «А тепер Audi A6» бюджет 20 000 одного разу став 13 899. Нову межу приймаємо, лише якщо користувач
+// назвав це число в діалозі, говорить про межі зараз («дешевше», «близько 20», «свіжіше») або погоджується («так»).
+const LIMITS = ['year_from', 'year_to', 'price_from', 'price_to', 'mileage_to'];
+const ABOUT_LIMITS = new RegExp(
+  [
+    '(?<![\\p{L}\\d-])\\d', // число окремо, а не в назві: «до 20», але не «A6» і не «CX-5»
+    'тисяч|десят|дцят|сорок',
+    '(?<!най)(?:дешев|дорож|нов|стар|свіж)|дорог|бюджет|цін|цен|р[іо]к|год|пробіг|пробег',
+    '^[^\\p{L}]*(?:так|да|ок|добре|давай|гаразд|згод\\p{L}*|звісно)(?!\\p{L})',
+  ].join('|'), 'iu',
+);
+
+// «20 000», «20 тисяч», «20к», «15,5 тис.» → 20000, 20, 20, 15.5. Скорочені до тисяч порівнюємо окремо.
+export const numbersIn = (text) =>
+  [text, text.replace(/(\d)[\s\u00a0.,](?=\d{3}(?!\d))/g, '$1')]
+    .flatMap((variant) => variant.match(/\d+(?:[.,]\d+)?/g) ?? [])
+    .map((number) => Number(number.replace(',', '.')));
+
+export function inventedLimits(changes, current, { userText, userNumbers }) {
+  if (ABOUT_LIMITS.test(userText)) return [];
+  const isNamed = (value) => userNumbers.some((number) => number === value || number * 1000 === value);
+  return LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !isNamed(changes[key]));
+}
+
 // Об'єднує збережені фільтри зі змінами від моделі. Модель передає лише те, що змінилося:
 //  - відсутнє поле лишається як було (рік і бюджет переживають зміну марки);
 //  - скасувати фільтр можна тільки явно, через clear.

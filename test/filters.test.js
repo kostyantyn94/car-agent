@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cancelledByUser, mergeFilters } from '../src/filters.js';
+import { cancelledByUser, inventedLimits, mergeFilters, numbersIn } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -11,6 +11,22 @@ test('X5 до 20000 → Audi A6 → бюджет 15000', () => {
   const second = merge(first, { brand: 'Audi', model: 'A6' });
   assert.deepEqual(second, { brand: 'audi', model: 'a6', price_to: 20000 });
   assert.deepEqual(merge(second, { price_to: 15000 }), { brand: 'audi', model: 'a6', price_to: 15000 });
+});
+
+test('межу, якої користувач не називав, не приймаємо', () => {
+  const invented = (userText, changes, earlier = '') =>
+    inventedLimits(changes, { price_to: 20000 }, { userText, userNumbers: [earlier, userText].flatMap(numbersIn) });
+
+  for (const text of ['А тепер Audi A6', 'Покажи Mazda CX-5', 'Який з них найдешевший?', 'У яких містах вони продаються?', 'Тоді що порадиш?', 'А дизельні є?']) {
+    assert.deepEqual(invented(text, { price_to: 13899, year_from: 2012, fuel: 'diesel' }), ['year_from', 'price_to'], text);
+    assert.deepEqual(invented(text, { price_to: 20000 }), [], text); // повторила діюче значення
+  }
+  for (const text of [
+    'Дай щось дешевше', 'Це дорого', 'Близько 14000', 'До 13,9 тис.', 'X5 до13899', 'до чотирнадцяти тисяч', 'Збільш бюджет', 'Так, давай', 'Не старше 10 років',
+  ]) {
+    assert.deepEqual(invented(text, { price_to: 13899 }), [], text);
+  }
+  for (const earlier of ['Авто до 13 899 доларів', 'Маю 13.899$', 'до 13,899к']) assert.deepEqual(invented('Audi A6', { price_to: 13899 }, earlier), [], earlier);
 });
 
 test('рік зберігається, коли змінюється модель', () => {

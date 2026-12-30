@@ -3,6 +3,7 @@ import { runAgent } from './agent.js';
 import { isConfirmation } from './confirmation.js';
 import { transaction } from './db.js';
 import { ApiError } from './errors.js';
+import { numbersIn } from './filters.js';
 import { createConversationLock } from './lock.js';
 import { normalizePhone, PHONE_LIKE } from './normalize.js';
 import { searchToRemember } from './tools.js';
@@ -90,7 +91,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
        WHERE r.conversation_id = $1 ORDER BY r.created_at`,
       [id],
     ),
-    pool.query(`SELECT text FROM messages WHERE conversation_id = $1 AND role = 'user' AND text ~ '\\d.*\\d'`, [id]),
+    pool.query(`SELECT text FROM messages WHERE conversation_id = $1 AND role = 'user' AND text ~ '\\d'`, [id]),
     cars.getMany(conversation.last_search?.ids ?? []),
     loadPending(pool, cars, conversation),
   ]);
@@ -108,7 +109,9 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       pending,
       confirmed: Boolean(wasAsked) && isConfirmation(text, pending),
       requests: requests.rows,
-      userPhones: userTexts.flatMap((t) => t.match(PHONE_LIKE) ?? []).map(normalizePhone), // щоб модель не вигадала номер
+      // Що користувач назвав сам: щоб модель не вигадала телефон чи бюджет.
+      userPhones: userTexts.flatMap((t) => t.match(PHONE_LIKE) ?? []).map(normalizePhone),
+      userNumbers: userTexts.flatMap(numbersIn),
       // Що зробили інструменти в цьому повідомленні:
       list: null, // пошук: { cars, total, uncertain, filters, sort, page, first, advice }
       details: [], // авто, дані яких запитала модель

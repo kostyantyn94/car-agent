@@ -40,6 +40,28 @@ test('фільтри накопичуються між повідомлення�
   assert.deepEqual(res.body.filters, { brand: 'audi', model: 'a6' });
 });
 
+test('бюджет змінює користувач, а не модель', async () => {
+  const chat = await chatWithResults();
+  llm.script(call(['search_cars', { brand: 'Audi', model: 'A6', price_to: 13899 }]), say('Ось Audi A6.'));
+  const res = await chat.send('А тепер Audi A6');
+  assert.deepEqual([res.body.filters, ids(res).length], [{ brand: 'audi', model: 'a6', price_to: 20000 }, 4]);
+  assert.doesNotMatch(llm.requests[0].messages[0].content, /«Дешевше» = /); // звідти модель це число і взяла
+  const { output } = (await chat.steps()).filter((s) => s.type === 'tool').at(-1);
+  assert.deepEqual(output.notes, ['price_to не застосовано: користувач такого числа не називав']);
+
+  llm.script(call(['search_cars', { price_to: 12299 }]), say('Дешевших немає.'));
+  assert.equal((await chat.send('Дай щось дешевше')).body.filters.price_to, 12299);
+  assert.match(llm.requests[0].messages[0].content, /«Дешевше» = price_to 12299/);
+
+  const other = await app.newChat();
+  llm.script(say('Яку марку шукаєте?'));
+  await other.send('Потрібне авто до 20 тисяч');
+  llm.script(call(['search_cars', { brand: 'BMW', price_to: 20000 }]), say('Ось BMW. Підняти бюджет до 25 тисяч?')); // суму назвали раніше
+  assert.equal((await other.send('BMW')).body.filters.price_to, 20000);
+  llm.script(call(['search_cars', { price_to: 25000 }]), say('Ось BMW.')); // суму запропонував агент, користувач погодився
+  assert.equal((await other.send('Так')).body.filters.price_to, 25000);
+});
+
 test('назвали лише модель: марка перемикається сама', async () => {
   const chat = await chatWithResults();
   llm.script(call(['search_cars', { model: 'A6' }]), say('Ось A6.'));
