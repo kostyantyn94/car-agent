@@ -3,7 +3,6 @@ import { runAgent } from './agent.js';
 import { isConfirmation } from './confirmation.js';
 import { transaction } from './db.js';
 import { ApiError } from './errors.js';
-import { numbersIn } from './filters.js';
 import { createConversationLock } from './lock.js';
 import { normalizePhone, PHONE_LIKE } from './normalize.js';
 import { searchToRemember } from './tools.js';
@@ -80,7 +79,7 @@ async function findRepeated(db, { id, text, key, seenTurnId }) {
 // Збирає робочий стан ходу з бази. Джерело правди — БД, а не історія повідомлень.
 async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
   const conversation = await getConversation(pool, id);
-  const [history, requests, withDigits, lastCars, pending] = await Promise.all([
+  const [history, requests, userMessages, lastCars, pending] = await Promise.all([
     pool.query(
       `SELECT role, left(context_text, ${MAX_CONTEXT_CHARS}) AS text FROM messages
        WHERE conversation_id = $1 ORDER BY seq DESC LIMIT $2`,
@@ -91,14 +90,14 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
        WHERE r.conversation_id = $1 ORDER BY r.created_at`,
       [id],
     ),
-    pool.query(`SELECT text FROM messages WHERE conversation_id = $1 AND role = 'user' AND text ~ '\\d'`, [id]),
+    pool.query(`SELECT text FROM messages WHERE conversation_id = $1 AND role = 'user' ORDER BY seq`, [id]),
     cars.getMany(conversation.last_search?.ids ?? []),
     loadPending(pool, cars, conversation),
   ]);
 
   // Згода діє, лише якщо користувач бачив запитання: воно з'явилося до цього повідомлення й дійшло до нього.
   const wasAsked = pending && pending.turnId <= seenTurnId && pending.delivered;
-  const userTexts = [...withDigits.rows.map((m) => m.text), text];
+  const userTexts = [...userMessages.rows.map((m) => m.text), text];
   return {
     history: history.rows.reverse(),
     turn: {
@@ -109,9 +108,8 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       pending,
       confirmed: Boolean(wasAsked) && isConfirmation(text, pending),
       requests: requests.rows,
-      // Що користувач назвав сам: щоб модель не вигадала телефон чи бюджет.
-      userPhones: userTexts.flatMap((t) => t.match(PHONE_LIKE) ?? []).map(normalizePhone),
-      userNumbers: userTexts.flatMap(numbersIn),
+      userTexts, // що писав користувач за весь діалог: щоб модель не змінила фільтр сама
+      userPhones: userTexts.flatMap((t) => t.match(PHONE_LIKE) ?? []).map(normalizePhone), // і не вигадала номер
       // Що зробили інструменти в цьому повідомленні:
       list: null, // пошук: { cars, total, uncertain, filters, sort, page, first, advice }
       details: [], // авто, дані яких запитала модель

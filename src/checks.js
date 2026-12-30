@@ -9,6 +9,8 @@ const SEARCH_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)
 const DENIAL = /не (?:вказан|зазначен)|відсутн|недоступн/i;
 const FIELD = /міст|розташ|пробіг|цін|пальн|двигун|короб/i;
 export const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’]ят)(ий|ій|а|я|у|ю|е|є)(?!\p{L})/iu;
+// Виклик відхилено ще до виконання. «Нічого не знайдено» після нього — неправда: пошуку не було.
+const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments)$/;
 const hasPhone = (text) => (text.match(PHONE_LIKE) ?? []).some(normalizePhone);
 
 // Повертає, що не так: код для трейсу, пояснення для моделі й текст на випадок, якщо вона не виправиться.
@@ -36,9 +38,10 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
   // по пам'яті модель плутає дані, а на «правда, що пробіг 90 000?» просто погоджується.
   const sources = [JSON.stringify(turn.filters), ...toolCalls.map((call) => JSON.stringify(call.result))];
   const unknown = unknownNumbers(text, sources, turn.details.length ? turn.details : turn.list?.cars);
-  const claim = toolCalls.length ? null : claimWithoutTool(text, firstTry && turn.lastCars.length > 0);
+  const hasResults = toolCalls.some(({ result }) => !NOT_RUN.test(result.error?.code));
+  const claim = hasResults ? null : claimWithoutTool(text, firstTry && turn.lastCars.length > 0);
   if (unknown.length || claim) {
-    const hint = toolCalls.length
+    const hint = hasResults
       ? 'Відповідай лише за отриманими результатами. Чого там немає, про те скажи «в оголошенні не вказано».'
       : 'Спершу виклич інструмент: get_car для авто, про які йдеться, або search_cars для нового пошуку.';
     return {

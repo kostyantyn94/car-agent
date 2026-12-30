@@ -1,5 +1,5 @@
 import { ToolError } from './errors.js';
-import { brandKey, modelName } from './normalize.js';
+import { brandKey, mentions, modelName } from './normalize.js';
 
 export const FILTER_KEYS = ['brand', 'model', 'year_from', 'year_to', 'price_from', 'price_to', 'mileage_to', 'fuel'];
 
@@ -28,30 +28,40 @@ const CANCELLED = FILTER_WORDS.map(([word, keys]) => ({
 
 export const cancelledByUser = (text) => CANCELLED.filter(({ pattern }) => pattern.test(text)).flatMap(({ keys }) => keys);
 
-// Межі ціни, року й пробігу задає користувач. Модель інколи бере число з показаного списку або з підказки в промпті:
-// так після «А тепер Audi A6» бюджет 20 000 одного разу став 13 899. Нову межу приймаємо, лише якщо користувач
-// назвав це число в діалозі, говорить про межі зараз («дешевше», «близько 20», «свіжіше») або погоджується («так»).
+// Фільтри змінює користувач, а не модель. Вона інколи бере бюджет з показаного списку або повертається до авто,
+// про яке вже не йдеться. Тому повідомлення про марку не змінює меж, а повідомлення про межі не змінює марки.
 const LIMITS = ['year_from', 'year_to', 'price_from', 'price_to', 'mileage_to'];
 const ABOUT_LIMITS = new RegExp(
   [
     '(?<![\\p{L}\\d-])\\d', // число окремо, а не в назві: «до 20», але не «A6» і не «CX-5»
     'тисяч|десят|дцят|сорок',
     '(?<!най)(?:дешев|дорож|нов|стар|свіж)|дорог|бюджет|цін|цен|р[іо]к|год|пробіг|пробег',
-    '^[^\\p{L}]*(?:так|да|ок|добре|давай|гаразд|згод\\p{L}*|звісно)(?!\\p{L})',
   ].join('|'), 'iu',
 );
+const AGREES = /^[^\p{L}]*(?:так|да|ок|добре|давай|гаразд|згод\p{L}*|звісно)(?!\p{L})/iu;
 
-// «20 000», «20 тисяч», «20к», «15,5 тис.» → 20000, 20, 20, 15.5. Скорочені до тисяч порівнюємо окремо.
-export const numbersIn = (text) =>
+// Повертає поля, які модель змінила без прохання користувача.
+export function notAsked(changes, current, { userText, userTexts }) {
+  if (AGREES.test(userText)) return []; // погодився на пропозицію агента, а в ній могли бути й сума, і марка
+  if (ABOUT_LIMITS.test(userText)) return isLeftBehind(changes, current, userTexts) ? ['brand', 'model'] : [];
+  const named = userTexts.flatMap(numbersIn); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
+  const isNamed = (value) => named.some((number) => number === value || number * 1000 === value);
+  return LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !isNamed(changes[key]));
+}
+
+// BMW X5 → «А тепер Audi A6» → «Зроби бюджет до 15 тисяч»: про X5 користувач говорив раніше, ніж про A6.
+function isLeftBehind({ brand, model }, current, userTexts) {
+  const lastMention = (car) => userTexts.findLastIndex((text) => mentions(text, car));
+  const next = { brand: brand ?? current.brand, model };
+  const asked = next.brand ? lastMention(next) : -1;
+  return asked >= 0 && asked < lastMention(current);
+}
+
+// «20 000», «20 тисяч», «20к», «15,5 тис.» → 20000, 20, 20, 15.5.
+const numbersIn = (text) =>
   [text, text.replace(/(\d)[\s\u00a0.,](?=\d{3}(?!\d))/g, '$1')]
     .flatMap((variant) => variant.match(/\d+(?:[.,]\d+)?/g) ?? [])
     .map((number) => Number(number.replace(',', '.')));
-
-export function inventedLimits(changes, current, { userText, userNumbers }) {
-  if (ABOUT_LIMITS.test(userText)) return [];
-  const isNamed = (value) => userNumbers.some((number) => number === value || number * 1000 === value);
-  return LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !isNamed(changes[key]));
-}
 
 // Об'єднує збережені фільтри зі змінами від моделі. Модель передає лише те, що змінилося:
 //  - відсутнє поле лишається як було (рік і бюджет переживають зміну марки);

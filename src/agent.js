@@ -106,7 +106,8 @@ function readText(content) {
 function readCalls(raw) {
   const calls = Array.isArray(raw) ? raw.filter((c) => c && typeof c === 'object') : [];
   return calls.map((c) => {
-    const name = string(c.function?.name) || 'unknown';
+    // gpt-oss інколи зліплює ім'я з розміткою: «search_cars<|channel|>json», «functions.search_cars».
+    const name = string(c.function?.name).match(/^(?:functions\W)?(\w+)/)?.[1] ?? 'unknown';
     const args = typeof c.function?.arguments === 'string' ? c.function.arguments : JSON.stringify(c.function?.arguments ?? {});
     const id = string(c.id) || randomUUID();
     return { id, name, args, echo: { ...c, id, type: 'function', function: { name, arguments: isJson(args) ? args : '{}' } } };

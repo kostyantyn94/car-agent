@@ -2,9 +2,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { cancelledByUser, FILTER_KEYS, inventedLimits, mergeFilters } from './filters.js';
+import { cancelledByUser, FILTER_KEYS, mergeFilters, notAsked } from './filters.js';
 import { parseJson } from './json.js';
-import { brandKey, brandLabel, displayModel, modelName, normalizePhone, splitName } from './normalize.js';
+import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
 import { emptyAdvice, mileage } from './render.js';
 
 const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
@@ -114,26 +114,24 @@ const forModel = (car) => ({
   fuel: car.fuel, engine_l: car.engine_l, transmission: car.transmission, city: car.city,
 });
 
-const mentions = (userText, brand) => Boolean(brand) && userText.split(/[^\p{L}\p{N}-]+/u).some((word) => brandKey(word) === brandKey(brand));
-
 // turn — робочий стан одного повідомлення. Інструменти змінюють лише його,
 // а в базу він потрапляє однією транзакцією, коли відповідь готова.
 const handlers = {
   async search_cars({ clear_filters: clear = [], sort: newSort, show_more: showMore, ...args }, turn, cars) {
     const changes = { ...args, ...splitName(args) };
     const cancelled = cancelledByUser(turn.userText); // що користувач скасував словами, те скасовано, хай там що передала модель
-    const invented = inventedLimits(changes, turn.filters, turn);
-    for (const key of [...cancelled, ...invented]) delete changes[key];
+    const ignored = notAsked(changes, turn.filters, turn);
+    for (const key of [...cancelled, ...ignored]) delete changes[key];
     // «А тепер A6» після BMW: LLM не передає марку або лишає попередню, хоча A6 є тільки в Audi.
     // Марку, яку користувач назвав сам, не чіпаємо.
-    if (changes.model && !mentions(turn.userText, changes.brand)) {
+    if (changes.model && !mentions(turn.userText, { brand: changes.brand })) {
       const brands = await cars.brandsOfModel(changes.model);
       if (brands.length === 1) [changes.brand] = brands;
     }
     // «Покажи всі BMW» після X5: користувач назвав марку без моделі. Якщо марку просто повторила LLM, модель лишається.
-    if (changes.brand && !changes.model && mentions(turn.userText, changes.brand)) cancelled.push('model');
+    if (changes.brand && !changes.model && mentions(turn.userText, changes)) cancelled.push('model');
     const { filters, notes } = mergeFilters(turn.filters, changes, [...clear, ...cancelled]);
-    if (invented.length) notes.push(`${invented.join(', ')} не застосовано: користувач такого числа не називав`);
+    if (ignored.length) notes.push(`${ignored.join(', ')} не застосовано: користувач цього не просив`);
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову.
     // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.
     if (turn.list && Object.entries(turn.filters).some(([key, value]) => filters[key] !== value)) {
