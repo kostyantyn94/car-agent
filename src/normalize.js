@@ -77,6 +77,7 @@ export function modelName(input) {
   const value = clean(input)
     .replace(/[()]/g, ' ')
     .replace(/[-\s]*(class|klasse|клас|класс)$/, '')
+    .replace(/(\d{3})\s?(d|i|e|cdi|д)$/, '$1') // «520d», «E 220 CDI»: літера означає двигун, а не модель
     .replace(/\s+/g, ' ')
     .trim();
   if (MODELS.has(value)) return MODELS.get(value);

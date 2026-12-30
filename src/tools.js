@@ -4,7 +4,7 @@ import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
 import { FILTER_KEYS, mergeFilters } from './filters.js';
 import { parseJson } from './json.js';
-import { modelName, normalizePhone, splitName } from './normalize.js';
+import { brandKey, modelName, normalizePhone, splitName } from './normalize.js';
 import { emptyAdvice, mileage } from './render.js';
 
 const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
@@ -60,7 +60,7 @@ export const toolDefinitions = [
       type: 'array', items: { type: 'string', enum: [...FILTER_KEYS, 'all'] },
       description: 'Фільтри, які користувач скасував: «будь-яка ціна» → ["price_from","price_to"]. 0 чи null фільтр не скасовує. all — почати заново',
     },
-    sort: { type: 'string', enum: SORTS, description: 'Лише якщо користувач просить інший порядок' },
+    sort: { type: 'string', enum: SORTS, description: 'Лише якщо користувач просить інший порядок: «найдешевший» → cheapest, «найновіший» → newest' },
     show_more: { type: 'boolean', description: 'true для «покажи ще»: наступні авто за тими самими умовами' },
   }),
   tool('get_car', 'Повні дані одного авто. Передай position або id.', {
@@ -114,13 +114,17 @@ const forModel = (car) => ({
   fuel: car.fuel, engine_l: car.engine_l, transmission: car.transmission, city: car.city,
 });
 
+const mentions = (userText, brand) => Boolean(brand) && userText.split(/[^\p{L}\p{N}-]+/u).some((word) => brandKey(word) === brandKey(brand));
+
 // turn — робочий стан одного повідомлення. Інструменти змінюють лише його,
 // а в базу він потрапляє однією транзакцією, коли відповідь готова.
 const handlers = {
   async search_cars({ clear_filters: clear = [], sort: newSort, show_more: showMore, ...args }, turn, cars) {
     const changes = { ...args, ...splitName(args) };
-    if (changes.model && !changes.brand) {
-      const brands = await cars.brandsOfModel(changes.model); // «а тепер A6» після BMW
+    // «А тепер A6» після BMW: LLM не передає марку або лишає попередню, хоча A6 є тільки в Audi.
+    // Марку, яку користувач назвав сам, не чіпаємо.
+    if (changes.model && !mentions(turn.userText, changes.brand)) {
+      const brands = await cars.brandsOfModel(changes.model);
       if (brands.length === 1) [changes.brand] = brands;
     }
     const { filters, notes } = mergeFilters(turn.filters, changes, clear);
@@ -158,8 +162,9 @@ const handlers = {
 
   async get_model_summary(args, _turn, cars) {
     const { brand, model } = splitName(args);
-    const variants = model ? await cars.modelSummary(brand, modelName(model)) : [];
-    if (!variants.length) throw new ToolError('no_listings', `Оголошень ${args.brand} ${args.model} зараз немає, тому даних про двигуни теж немає.`);
+    const wanted = { brand: brandKey(brand), model: modelName(model || args.model) };
+    const variants = await cars.modelSummary(wanted);
+    if (!variants.length) throw new ToolError('no_listings', emptyAdvice(wanted, await cars.explainEmpty(wanted)));
     return { source: 'лише активні оголошення в нашій базі, не каталог виробника', variants };
   },
 

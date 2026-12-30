@@ -44,6 +44,11 @@ test('назвали лише модель: марка перемикаєтьс�
   const chat = await chatWithResults();
   llm.script(call(['search_cars', { model: 'A6' }]), say('Ось A6.'));
   assert.deepEqual((await chat.send('А тепер A6')).body.filters, { brand: 'audi', model: 'a6', price_to: 20000 });
+  llm.script(call(['search_cars', { brand: 'Audi', model: '520d' }]), say('Ось 520.')); // марка лишилася з попередньої теми
+  assert.deepEqual((await chat.send('Хочу 520d')).body.filters, { brand: 'bmw', model: '520', price_to: 20000 });
+  llm.script(call(['search_cars', { brand: 'BMW', model: 'A6' }]), say('Такої моделі немає.')); // марку назвав сам користувач
+  const { body } = await chat.send('А БМВ А6 є?');
+  assert.deepEqual([body.filters.brand, body.filters.model, body.cars], ['bmw', 'a6', []]);
 });
 
 test('null замість «не вказано» не скасовує фільтр, модель про це дізнається', async () => {
@@ -312,6 +317,9 @@ test('загальне запитання про модель не змінює 
   assert.deepEqual([ids(res), res.body.filters], [[], { brand: 'bmw', model: 'x5', price_to: 20000 }]);
   const { output } = (await chat.steps()).at(-2);
   assert.deepEqual(output.variants.map((v) => [v.fuel, v.engine_l, v.listings]), [['hybrid', 2.5, 1], ['petrol', 2.5, 3]]);
+  llm.script(call(['get_model_summary', { brand: 'Шкода', model: 'Fabia' }]), say('Fabia немає, є Octavia і Superb.')); // модель бачить, що марка є
+  await chat.send('А що скажеш про Шкоду?');
+  assert.match((await chat.steps()).at(-2).error, /^no_listings: Моделі Fabia серед оголошень Skoda немає\. Є: Octavia, Superb/);
 });
 
 test('символи, які не зберігає PostgreSQL, не стають помилкою 500', async () => {

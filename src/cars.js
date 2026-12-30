@@ -94,7 +94,7 @@ export function createCarRepository(pool) {
       return { withoutOne, cheapest: rows[0].cheapest, models: rows[0].models ?? [], modelExists: ofModel > 0 };
     },
 
-    async modelSummary(brand, model) {
+    async modelSummary({ brand, model }) {
       const { rows } = await pool.query(
         `SELECT fuel, engine_l, count(*)::int AS listings, min(year) AS year_min, max(year) AS year_max,
                 min(price_usd) AS price_min_usd, max(price_usd) AS price_max_usd

@@ -21,6 +21,7 @@ test('різні написання моделі зводяться до одн�
   assert.equal(modelKey('CR-V'), modelKey('cr v'));
   assert.equal(modelName('CR-V'), 'cr-v'); // у filters лишається звичне написання
   assert.equal(modelName('E-Class'), 'e');
+  assert.deepEqual(['520d', 'E 220 CDI', 'E220d', 'А6'].map(modelKey), ['520', 'e 220', 'e220', 'a6']);
 });
 
 test('марка й модель, склеєні в одному полі', () => {
