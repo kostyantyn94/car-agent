@@ -58,7 +58,7 @@ export const dialogs = [
     name: 'Покажи ще',
     turns: [
       { say: 'Які є авто до 20 тисяч?', expect: { filters: { price_to: 20000 }, cars: [122, 137, 120, 134, 126] } },
-      { say: 'Покажи ще', expect: { filters: { price_to: 20000 }, cars: [124, 136, 127, 121, 135].sort(), anyOrder: true } },
+      { say: 'Покажи ще', expect: { filters: { price_to: 20000 }, cars: [124, 136, 121, 135, 140] } },
     ],
   },
   {

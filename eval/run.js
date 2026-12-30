@@ -47,9 +47,7 @@ function check(expect, { res, steps, requests, shown }) {
 
   if (expect.filters) same('filters', res.body.filters, expect.filters);
   if (expect.cars) {
-    const actual = res.body.cars.map((car) => car.id);
-    const expected = typeof expect.cars === 'function' ? expect.cars(shown) : expect.cars;
-    same('cars', expect.anyOrder ? actual.sort() : actual, expected);
+    same('cars', res.body.cars.map((car) => car.id), typeof expect.cars === 'function' ? expect.cars(shown) : expect.cars);
   }
   if (expect.requests !== undefined) same('кількість заявок', requests.length, expect.requests);
   const { text } = res.body.message;
