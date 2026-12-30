@@ -1,19 +1,18 @@
-const tokens = (n) => (Number.isInteger(n) ? n : null);
+const int32 = (n) => (Number.isInteger(n) && Math.abs(n) < 2 ** 31 ? n : null);
+const json = (value) => (value === undefined ? null : JSON.stringify(value));
 
 // Кожен крок пишемо одразу й окремо від транзакції ходу: якщо хід впаде, трейс покаже де.
-export function createTrace(pool, conversationId, requestId) {
-  const save = async (step) => {
+// messageId — id майбутньої відповіді асистента: за ним знаходимо всі кроки, які до неї привели.
+export function createTrace(pool, conversationId, messageId) {
+  const save = async ({ type, name, input, output, usage, durationMs, error }) => {
     try {
       await pool.query(
         `INSERT INTO trace_steps
-           (conversation_id, request_id, type, name, input, output, prompt_tokens, completion_tokens, duration_ms, error)
+           (conversation_id, message_id, type, name, input, output, prompt_tokens, completion_tokens, duration_ms, error)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
-          conversationId, requestId, step.type, step.name,
-          step.input === undefined ? null : JSON.stringify(step.input),
-          step.output === undefined ? null : JSON.stringify(step.output),
-          tokens(step.usage?.prompt_tokens), tokens(step.usage?.completion_tokens),
-          step.durationMs ?? 0, step.error ?? null,
+          conversationId, messageId, type, name, json(input), json(output),
+          int32(usage?.prompt_tokens), int32(usage?.completion_tokens), durationMs ?? 0, error ?? null,
         ],
       );
     } catch (err) {
@@ -22,11 +21,10 @@ export function createTrace(pool, conversationId, requestId) {
   };
 
   return {
-    llm: ({ model, messages, toolChoice, message, usage, durationMs, error }) =>
-      save({ type: 'llm', name: model, input: { messages, tool_choice: toolChoice }, output: message, usage, durationMs, error }),
-    tool: ({ name, args, result, durationMs }) =>
-      save({ type: 'tool', name, input: args, output: result, durationMs, error: result.error && `${result.error.code}: ${result.error.message}` }),
-    // Втручання коду: відповідь моделі не пройшла перевірку або вичерпано ліміт кроків.
+    llm: ({ model, ...step }) => save({ type: 'llm', name: model, ...step }),
+    tool: ({ name, args, result, durationMs, error }) =>
+      save({ type: 'tool', name, input: args, output: result, durationMs, error: error ?? (result?.error && `${result.error.code}: ${result.error.message}`) }),
+    // Втручання коду: відповідь моделі не пройшла перевірку або вичерпано ліміт.
     guard: (name, output) => save({ type: 'guard', name, output, error: name }),
   };
 }
@@ -35,7 +33,7 @@ export async function readTrace(pool, conversationId) {
   const { rows } = await pool.query('SELECT * FROM trace_steps WHERE conversation_id = $1 ORDER BY id', [conversationId]);
   return rows.map((r) => ({
     id: r.id,
-    request_id: r.request_id,
+    message_id: r.message_id,
     type: r.type,
     ...(r.type === 'llm' ? { model: r.name } : { name: r.name }),
     input: r.input,

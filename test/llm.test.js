@@ -70,6 +70,20 @@ test('спроби вичерпано: статус і код показують
   }
 });
 
+test('збій провайдера зі статусом 200 — теж збій, а не погана відповідь моделі', async () => {
+  for (const [body, code] of [
+    [{ error: { code: 429, message: 'Rate limit exceeded' } }, 'llm_rate_limited'], // так відповідає OpenRouter
+    [{ error: { message: 'Provider returned error' } }, 'llm_unavailable'],
+    [{ choices: [{ error: { code: 502 }, message: { content: '' } }] }, 'llm_unavailable'],
+  ]) {
+    received = [];
+    replies = [status(200, JSON.stringify(body))];
+    await assert.rejects(chat(), { code });
+    assert.equal(received.length, 3);
+  }
+  assert.match(attempts[0].error, /429.*Rate limit exceeded/);
+});
+
 test('заголовки прийшли, а тіло зависло: таймаут діє і тут', async () => {
   replies = [(_req, res) => res.writeHead(200).write('{"choices":')];
   await assert.rejects(chat(), { code: 'llm_timeout' });
@@ -101,6 +115,7 @@ test('непридатна відповідь — це не збій прова�
   }
   replies = [status(400, '{"error":{"code":"tool_use_failed"}}')];
   await assert.rejects(chat(), MalformedResponse);
+  assert.match(attempts.at(-1).output, /tool_use_failed/); // у трейсі видно, що саме прийшло
 });
 
 test('без ключа або моделі: зрозуміла помилка без запиту', async () => {

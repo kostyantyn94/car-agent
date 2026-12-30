@@ -1,11 +1,20 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ApiError } from './errors.js';
-import { parseJson } from './json.js';
+import { cleanString, parseJson } from './json.js';
 
 // Модель відповіла, але відповідь непридатна. Це не збій провайдера: агент обробляє її сам.
-export class MalformedResponse extends Error {}
+export class MalformedResponse extends Error {
+  constructor(message, { raw = '', usage = null } = {}) {
+    super(message);
+    this.output = cleanString(raw.slice(0, 2000)); // щоб у трейсі було видно, що саме прийшло
+    this.usage = usage;
+  }
+}
 
 const MAX_RETRY_DELAY_MS = 10_000;
+
+const providerError = (httpStatus, raw, retryAfterMs) =>
+  Object.assign(new Error(`HTTP ${httpStatus}: ${cleanString(raw.slice(0, 300))}`), { httpStatus, retryAfterMs });
 
 // Клієнт OpenAI-сумісного API на fetch. SDK не взяли свідомо: він має власні повтори й
 // таймаути, а нам треба, щоб кожна спроба була видна в трейсі й укладалася в спільний ліміт.
@@ -21,20 +30,23 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
     const raw = await res.text();
     if (!res.ok) {
       // Так Groq повідомляє, що модель зіпсувала виклик інструмента: винна модель, а не сервіс.
-      if (res.status === 400 && raw.includes('tool_use_failed')) throw new MalformedResponse('tool_use_failed');
-      throw Object.assign(new Error(`HTTP ${res.status}: ${raw.slice(0, 300)}`), {
-        httpStatus: res.status,
-        retryAfterMs: parseRetryAfter(res.headers.get('retry-after')),
-      });
+      if (res.status === 400 && raw.includes('tool_use_failed')) throw new MalformedResponse('tool_use_failed', { raw });
+      const seconds = res.headers.get('retry-after');
+      throw providerError(res.status, raw, seconds && Number(seconds) >= 0 ? Number(seconds) * 1000 : undefined);
     }
     let data;
     try {
       data = parseJson(raw);
     } catch {
-      throw new MalformedResponse(`не JSON: ${raw.slice(0, 200)}`);
+      throw new MalformedResponse('відповідь не JSON', { raw });
     }
-    const message = data?.choices?.[0]?.message;
-    if (!message || typeof message !== 'object') throw new MalformedResponse('немає choices[0].message');
+    // OpenRouter повідомляє про збій провайдера і зі статусом 200: {"error": {"code": 429, …}}.
+    const choice = data?.choices?.[0];
+    const failure = data?.error ?? choice?.error;
+    if (failure) throw providerError(failure.code >= 400 && failure.code < 600 ? Number(failure.code) : 502, raw);
+
+    const message = choice?.message;
+    if (!message || typeof message !== 'object') throw new MalformedResponse('немає choices[0].message', { raw, usage: data?.usage });
     return { message, usage: data.usage ?? null };
   }
 
@@ -52,11 +64,11 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
         const startedAt = Date.now();
         if (startedAt >= deadline) throw toApiError({ name: 'TimeoutError' });
         try {
-          const result = await attempt(body, deadline - startedAt);
-          await onAttempt({ ...result, durationMs: Date.now() - startedAt });
-          return result;
+          const { message, usage } = await attempt(body, deadline - startedAt);
+          await onAttempt({ output: message, usage, durationMs: Date.now() - startedAt });
+          return { message };
         } catch (err) {
-          await onAttempt({ error: describe(err), durationMs: Date.now() - startedAt });
+          await onAttempt({ output: err.output, usage: err.usage, error: describe(err), durationMs: Date.now() - startedAt });
           if (err instanceof MalformedResponse) throw err;
 
           const retryable = !err.httpStatus || err.httpStatus === 408 || err.httpStatus === 429 || err.httpStatus >= 500;
@@ -70,12 +82,6 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
       }
     },
   };
-}
-
-function parseRetryAfter(value) {
-  if (!value) return undefined;
-  const ms = /^\d+(\.\d+)?$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
-  return Number.isFinite(ms) ? Math.max(0, ms) : undefined;
 }
 
 const describe = (err) => (err.name === 'TimeoutError' ? 'timeout' : (err.cause?.code ?? err.message));
