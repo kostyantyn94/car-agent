@@ -5,11 +5,12 @@ import { bookingText, carLine, describeFilters } from './render.js';
 // contextText — те, що модель побачить в історії. Список туди не входить: він є в стані діалогу,
 // а побачивши його в історії, модель починає друкувати такі списки сама.
 export function composeAnswer(turn, modelText) {
-  const { view, booking } = turn;
+  const { booking } = turn;
   if (booking) {
     const text = bookingText[booking.status](booking);
     return { text, contextText: text, cars: booking.status === 'sold' ? [] : [booking.car] };
   }
+  const view = turn.view ?? viewFromText(modelText, turn.lastCars);
   if (!view) return { text: modelText, contextText: modelText, cars: [] };
 
   if (view.type === 'search') {
@@ -18,6 +19,14 @@ export function composeAnswer(turn, modelText) {
   }
   const facts = `Дані з оголошення:\n${view.cars.map((car) => `• ${carLine(car)}`).join('\n')}`;
   return { text: [modelText, facts].filter(Boolean).join('\n\n'), contextText: modelText || facts, cars: view.cars };
+}
+
+// Модель відповіла зі стану, без інструментів («найдешевший — BMW за $13 900»).
+// Авто з останньої видачі впізнаємо за маркою й точною ціною, щоб cars відповідав тексту.
+function viewFromText(text, lastCars) {
+  const prices = amounts(text).filter((a) => a.unit === 'money').map((a) => a.value);
+  const cars = lastCars.filter((car) => prices.includes(car.price_usd) && text.includes(car.brand));
+  return cars.length ? { type: 'details', cars } : null;
 }
 
 function searchFacts({ cars, total, uncertain, filters, first }) {

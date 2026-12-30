@@ -206,6 +206,16 @@ test('про невідомий і суперечливий пробіг код 
   assert.match((await chat.send('Mazda до 200 тисяч пробігу')).body.message.text, /Ще 1 авто не показано: пробіг/);
 });
 
+test('модель відповіла про авто з видачі без інструментів: cars усе одно відповідає тексту', async () => {
+  const chat = await chatWithResults();
+  llm.script(say('Найдешевший — BMW X5 2011 року за $13 900.'));
+  const res = await chat.send('Який найдешевший?');
+  assert.deepEqual(ids(res), [106]);
+  assert.match(res.body.message.text, /• BMW X5, 2011 — \$13 900, 268 000 км/);
+  llm.script(say('Оглянути авто можна після заявки.'));
+  assert.deepEqual(ids(await chat.send('А як оглянути?')), []);
+});
+
 test('загальне запитання про модель не змінює пошук', async () => {
   const chat = await chatWithResults();
   llm.script(call(['get_model_summary', { brand: 'Toyota', model: 'Camry' }]), say('У наших оголошеннях: бензин 2.5 і гібрид 2.5.'));
