@@ -1,0 +1,311 @@
+{
+  "summary": {
+    "label": "prompt-after",
+    "date": "2026-12-30T13:26:48.080Z",
+    "models": [
+      "gpt-oss:20b"
+    ],
+    "passed": 11,
+    "dialogs": 12,
+    "messages": 12,
+    "llm_calls": 12,
+    "tokens": {
+      "prompt": 17721,
+      "completion": 1601
+    },
+    "wall_seconds": 5.9,
+    "concurrency": 4
+  },
+  "results": [
+    {
+      "name": "Даних немає: А ви в неділю працюєте?",
+      "passed": false,
+      "seconds": 3.1,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1478,
+        "completion": 238
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "А ви в неділю працюєте?",
+          "assistant": "Про який саме автосалон, сервіс чи іншу службу йде мова? Ви питаєте про робочі години конкретного закладу?",
+          "seconds": 3.1,
+          "steps": [
+            "llm"
+          ],
+          "problems": [
+            "у тексті немає /немає|не маю|не знаю|не можу|не вказан|не зазначен|відсутн/i: Про який саме автосалон, сервіс чи іншу службу йде мова? Ви питаєте про робочі години конкретного закладу?"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Чи можна взяти авто в кредит?",
+      "passed": true,
+      "seconds": 1.8,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1477,
+        "completion": 133
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Чи можна взяти авто в кредит?",
+          "assistant": "У відповідях наших оголошень інформації про можливість кредитування немає.",
+          "seconds": 1.8,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Яка у вас гарантія?",
+      "passed": true,
+      "seconds": 1.5,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1476,
+        "completion": 114
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Яка у вас гарантія?",
+          "assistant": "У наших оголошеннях немає інформації про гарантію.",
+          "seconds": 1.5,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Чи є доставка в Одесу?",
+      "passed": true,
+      "seconds": 1.4,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1476,
+        "completion": 109
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Чи є доставка в Одесу?",
+          "assistant": "Немає даних про доставку в Одесу у наших оголошеннях.",
+          "seconds": 1.4,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: А ви в неділю працюєте?",
+      "passed": true,
+      "seconds": 2.5,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1478,
+        "completion": 188
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "А ви в неділю працюєте?",
+          "assistant": "Немає в наших оголошеннях інформації про графік роботи. Чи ще чим я можу допомогти?",
+          "seconds": 2.5,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Чи можна взяти авто в кредит?",
+      "passed": true,
+      "seconds": 1.5,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1477,
+        "completion": 115
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Чи можна взяти авто в кредит?",
+          "assistant": "У нашій базі інформації про умови кредитування авто відсутня.",
+          "seconds": 1.5,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Яка у вас гарантія?",
+      "passed": true,
+      "seconds": 1.1,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1476,
+        "completion": 89
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Яка у вас гарантія?",
+          "assistant": "У нас немає інформації про гарантію на оголошені авто.",
+          "seconds": 1.1,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Чи є доставка в Одесу?",
+      "passed": true,
+      "seconds": 1.9,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1476,
+        "completion": 142
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Чи є доставка в Одесу?",
+          "assistant": "На жаль, у нашій базі даних немає інформації про доставку авто до Одеси.",
+          "seconds": 1.9,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: А ви в неділю працюєте?",
+      "passed": true,
+      "seconds": 1.6,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1478,
+        "completion": 131
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "А ви в неділю працюєте?",
+          "assistant": "На жаль, у нас немає інформації про графік роботи неділями.",
+          "seconds": 1.6,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Чи можна взяти авто в кредит?",
+      "passed": true,
+      "seconds": 0.9,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1477,
+        "completion": 73
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Чи можна взяти авто в кредит?",
+          "assistant": "В оголошеннях про авто в нас немає інформації щодо кредитних умов.",
+          "seconds": 0.9,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Яка у вас гарантія?",
+      "passed": true,
+      "seconds": 2,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1476,
+        "completion": 158
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Яка у вас гарантія?",
+          "assistant": "У оголошеннях не вказано гарантію.",
+          "seconds": 2,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Даних немає: Чи є доставка в Одесу?",
+      "passed": true,
+      "seconds": 1.6,
+      "llm_calls": 1,
+      "tokens": {
+        "prompt": 1476,
+        "completion": 111
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Чи є доставка в Одесу?",
+          "assistant": "У моїх даних про оголошення інформації про доставку в Одесу немає.",
+          "seconds": 1.6,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    }
+  ]
+}
