@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createCarRepository } from '../src/cars.js';
+import { emptyAdvice } from '../src/render.js';
 import { createTestDatabase } from './helpers.js';
 
 let db;
@@ -62,14 +63,14 @@ test('рік, пальне, діапазон цін і порядок', async ()
 });
 
 test('порожня видача пояснює, яку умову послабити', async () => {
-  const sold = await cars.explainEmpty({ brand: 'bmw', model: 'x5', year_from: 2015, price_to: 20000 });
-  assert.deepEqual(sold.found_if_filter_removed, { brand: 21, model: 1, year_from: 4, price_to: 1 });
-  assert.deepEqual(sold.models_of_this_brand, ['520', 'X5', 'X5 (F15)']);
-
-  const porsche = await cars.explainEmpty({ brand: 'porsche', model: '911', price_to: 5000 });
-  assert.deepEqual(porsche.found_if_filter_removed, {});
-  assert.equal(porsche.cheapest_car_in_stock_usd, 8900);
-  assert.equal(porsche.brands_in_stock.length, 15);
+  const advice = async (filters) => emptyAdvice(filters, await cars.explainEmpty(filters));
+  assert.equal(
+    await advice({ brand: 'bmw', model: 'x5', year_from: 2015, price_to: 20000 }),
+    'Скільки авто знайдеться, якщо прибрати одну умову: марка — 21, модель — 1, рік від — 4, ціна до — 1.',
+  );
+  assert.equal(await advice({ brand: 'porsche', model: '911', price_to: 5000 }), 'Марки Porsche серед оголошень немає. Найдешевше авто інших марок коштує $8 900.');
+  assert.equal(await advice({ brand: 'bmw', model: 'x7' }), 'Моделі X7 серед оголошень BMW немає. Є: 520, X5, X5 (F15).');
+  assert.equal(await advice({ fuel: 'electric', price_to: 5000, year_from: 2021 }), 'Щоб щось знайти, треба послабити кілька умов одразу.');
 });
 
 test('марку можна визначити за моделлю', async () => {

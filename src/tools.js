@@ -5,7 +5,7 @@ import { ToolError } from './errors.js';
 import { FILTER_KEYS, mergeFilters } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, modelName, normalizePhone } from './normalize.js';
-import { mileage } from './render.js';
+import { emptyAdvice, mileage } from './render.js';
 
 const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
 const FUEL_ALIASES = {
@@ -120,13 +120,14 @@ const handlers = {
 
     const found = await cars.search(filters, { sort, page });
     turn.filters = filters;
-    turn.view = { type: 'search', ...found, filters, sort, page, first: (page - 1) * PAGE_SIZE + 1 };
+    const advice = found.total === 0 ? emptyAdvice(filters, await cars.explainEmpty(filters)) : null;
+    turn.view = { type: 'search', ...found, filters, sort, page, first: (page - 1) * PAGE_SIZE + 1, advice };
     return {
       filters,
       total: found.total,
       cars: found.cars.map(forModel),
       ...(notes.length && { notes }),
-      ...(found.total === 0 && { why_empty: await cars.explainEmpty(filters) }),
+      ...(advice && { why_empty: advice }),
     };
   },
 
@@ -197,8 +198,9 @@ function parseArgs(name, rawArgs, turn) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw new ToolError('invalid_arguments', 'Аргументи мають бути об\'єктом.');
   }
-  // null і "" слабкі моделі ставлять замість «не вказано». Фільтр це не скасовує: для цього є clear_filters.
-  const given = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== null && v !== ''));
+  // Слабкі моделі заповнюють усі поля: null, "", 0, false і [] означають у них «не вказано».
+  // Number() перетворює кожне з них на 0. Фільтр це не скасовує: для цього є clear_filters.
+  const given = Object.fromEntries(Object.entries(input).filter(([, v]) => Number(v) !== 0));
   const parsed = schemas[name].safeParse(given);
   if (!parsed.success) {
     const details = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');

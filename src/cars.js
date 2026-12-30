@@ -76,26 +76,22 @@ export function createCarRepository(pool) {
       return rows.map((r) => r.brand_key);
     },
 
-    // Підказки, коли нічого не знайшлося: яку умову варто послабити і що взагалі є.
+    // Чому нічого не знайшлося: чи є взагалі така марка й модель і скільки авто дасть відмова від однієї умови.
     async explainEmpty(filters) {
-      const without = {};
+      const withoutOne = {};
       for (const key of Object.keys(filters)) {
         const relaxed = { ...filters, [key]: null, ...(key === 'brand' && { model: null }) };
         const { total } = await count(relaxed);
-        if (total > 0) without[key] = total;
+        if (total > 0) withoutOne[key] = total;
       }
+      const { brand = null, model = null } = filters;
       const { rows } = await pool.query(
-        `SELECT array_agg(DISTINCT brand) AS brands, min(price_usd) AS cheapest,
-                array_agg(DISTINCT model) FILTER (WHERE brand_key = $1) AS models
+        `SELECT min(price_usd) AS cheapest, array_agg(DISTINCT model) FILTER (WHERE brand_key = $1) AS models
          FROM cars WHERE status = 'active'`,
-        [filters.brand ?? null],
+        [brand],
       );
-      const [{ brands, cheapest, models }] = rows;
-      return {
-        found_if_filter_removed: without,
-        cheapest_car_in_stock_usd: cheapest,
-        ...(filters.brand && (models ? { models_of_this_brand: models } : { brands_in_stock: brands })),
-      };
+      const { total: ofModel } = await count({ brand, model });
+      return { withoutOne, cheapest: rows[0].cheapest, models: rows[0].models ?? [], modelExists: ofModel > 0 };
     },
 
     async modelSummary(brand, model) {

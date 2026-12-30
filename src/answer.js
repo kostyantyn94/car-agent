@@ -17,7 +17,7 @@ export function composeAnswer(turn, modelText) {
     const intro = withoutList(modelText) || (view.cars.length ? 'Ось що знайшлося.' : 'За цими умовами нічого не знайдено.');
     return { text: [intro, ...searchFacts(view)].join('\n\n'), contextText: intro, cars: view.cars };
   }
-  const facts = `Дані з оголошення:\n${view.cars.map((car) => `• ${carLine(car)}`).join('\n')}`;
+  const facts = `Дані з оголошення:\n${view.cars.map((car) => `• ${carLine(car)}. Продавець пише: «${car.description}»`).join('\n')}`;
   return { text: [modelText, facts].filter(Boolean).join('\n\n'), contextText: modelText || facts, cars: view.cars };
 }
 
@@ -29,12 +29,13 @@ function viewFromText(text, lastCars) {
   return cars.length ? { type: 'details', cars } : null;
 }
 
-function searchFacts({ cars, total, uncertain, filters, first }) {
+function searchFacts({ cars, total, uncertain, filters, first, advice }) {
   const shown = cars.length < total && cars.length > 0 ? `, показано ${first}–${first + cars.length - 1}` : '';
   return [
     cars.map((car, i) => `${i + 1}. ${carLine(car)}`).join('\n'),
     total > 0 && cars.length === 0 ? 'Більше авто за цими умовами немає.' : '',
     `Умови пошуку: ${describeFilters(filters)}. Знайдено: ${total}${shown}.`,
+    advice,
     uncertain ? `Ще ${uncertain} авто не показано: пробіг у них не вказано або він суперечливий.` : '',
   ].filter(Boolean);
 }

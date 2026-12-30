@@ -55,6 +55,16 @@ test('null замість «не вказано» не скасовує філь
   assert.match(output.ignored.join(), /price_to: фільтр діє далі.*city: такого параметра немає/);
 });
 
+test('модель заповнила всі поля нулями й порожніми рядками: це «не вказано», а не нові умови', async () => {
+  const chat = await chatWithResults();
+  // Так справді робить gpt-oss-20b.
+  const blank = { brand: '', model: '', year_from: 0, year_to: 0, price_from: 0, mileage_to: 0, fuel: '', clear_filters: [], show_more: false, sort: '' };
+  llm.script(call(['search_cars', { ...blank, price_to: 15000 }]), say('До 15 тисяч є одне.'));
+  assert.deepEqual((await chat.send('До 15 тисяч')).body.filters, { brand: 'bmw', model: 'x5', price_to: 15000 });
+  llm.script(call(['get_car', { id: 0, position: 1 }]), say('Ось перший.'));
+  assert.deepEqual(ids(await chat.send('Покажи перший')), [106]);
+});
+
 test('список авто друкує код: порядок у тексті збігається з cars, список моделі прибрано', async () => {
   const chat = await app.newChat();
   llm.script(call(['search_cars', X5]), say('Знайшов:\n1. BMW X5 за $13 900\n- BMW X5\n\nОберіть авто.'));

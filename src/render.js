@@ -37,6 +37,21 @@ export function describeFilters(f) {
   return parts.length ? parts.join(', ') : 'без обмежень';
 }
 
+const CONDITION = {
+  brand: 'марка', model: 'модель', year_from: 'рік від', year_to: 'рік до', price_from: 'ціна від', price_to: 'ціна до',
+  mileage_to: 'пробіг', fuel: 'пальне',
+};
+
+export function emptyAdvice(filters, { withoutOne, cheapest, models, modelExists }) {
+  const brand = filters.brand && brandLabel(filters.brand);
+  if (brand && !models.length) return `Марки ${brand} серед оголошень немає. Найдешевше авто інших марок коштує ${price(cheapest)}.`;
+  if (brand && !modelExists) return `Моделі ${displayModel(filters.model)} серед оголошень ${brand} немає. Є: ${models.join(', ')}.`;
+  const options = Object.entries(withoutOne).map(([key, n]) => `${CONDITION[key]} — ${n}`);
+  return options.length
+    ? `Скільки авто знайдеться, якщо прибрати одну умову: ${options.join(', ')}.`
+    : 'Щоб щось знайти, треба послабити кілька умов одразу.';
+}
+
 const booking = ({ car, phone }) => `Авто: ${carName(car)}, ${price(car.price_usd)} (id ${car.id})\nТелефон: ${phone}`;
 
 export const bookingText = {
