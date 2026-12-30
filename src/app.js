@@ -21,7 +21,7 @@ async function handleErrors(ctx, next) {
   try {
     await next();
     if (ctx.status === 404 && !ctx.body) throw new ApiError(404, 'not_found', 'Такого шляху немає');
-    if (ctx.status === 405) throw new ApiError(405, 'method_not_allowed', 'Метод не підтримується');
+    if (ctx.status === 405 || ctx.status === 501) throw new ApiError(405, 'method_not_allowed', 'Метод не підтримується');
   } catch (err) {
     let error = err;
     if (!(err instanceof ApiError)) {

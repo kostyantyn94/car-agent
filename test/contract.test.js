@@ -52,6 +52,7 @@ test('помилки мають формат { error: { code, message } } і в�
     [404, 'conversation_not_found', 'GET', `/conversations/${unknown}/trace`],
     [404, 'not_found', 'GET', '/unknown'],
     [405, 'method_not_allowed', 'DELETE', '/conversations'],
+    [405, 'method_not_allowed', 'PROPFIND', '/conversations'],
     [400, 'invalid_request', 'GET', '/viewing-requests'],
     [400, 'invalid_request', 'GET', '/viewing-requests?conversation_id=abc'],
     [400, 'invalid_request', ...post({})],
