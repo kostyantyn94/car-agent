@@ -27,7 +27,7 @@ const ORDER = {
 };
 export const SORTS = Object.keys(ORDER);
 
-const params = (f) => [
+const matchParams = (f) => [
   f.brand ?? null,
   f.model ? modelKey(f.model) : null,
   f.year_from ?? null,
@@ -35,8 +35,8 @@ const params = (f) => [
   f.price_from ?? null,
   f.price_to ?? null,
   f.fuel ?? null,
-  f.mileage_to ?? null,
 ];
+const params = (f) => [...matchParams(f), f.mileage_to ?? null]; // MATCH і MILEAGE_OK разом
 
 export function createCarRepository(pool) {
   // uncertain: авто, які могли б підійти за пробігом, але він не вказаний або суперечливий.
@@ -99,7 +99,7 @@ export function createCarRepository(pool) {
         `SELECT fuel, engine_l, count(*)::int AS listings, min(year) AS year_min, max(year) AS year_max,
                 min(price_usd) AS price_min_usd, max(price_usd) AS price_max_usd
          FROM cars WHERE ${MATCH} GROUP BY fuel, engine_l ORDER BY fuel, engine_l`,
-        params({ brand, model }).slice(0, 7),
+        matchParams({ brand, model }),
       );
       return rows;
     },

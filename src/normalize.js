@@ -17,15 +17,22 @@ const BRANDS = {
   tesla: { label: 'Tesla', aliases: ['тесла'] },
   ford: { label: 'Ford', aliases: ['форд'] },
   subaru: { label: 'Subaru', aliases: ['субару'] },
+  // Цих марок у cars.json немає, але про них питають.
+  porsche: { label: 'Porsche', aliases: ['порше'] },
+  opel: { label: 'Opel', aliases: ['опель'] },
+  peugeot: { label: 'Peugeot', aliases: ['пежо'] },
+  mitsubishi: { label: 'Mitsubishi', aliases: ['міцубісі', 'мітсубісі', 'митсубиси'] },
+  lexus: { label: 'Lexus', aliases: ['лексус'] },
+  volvo: { label: 'Volvo', aliases: ['вольво'] },
 };
 
-const MODELS = {
+const MODELS = new Map(Object.entries({
   октавія: 'octavia', октавия: 'octavia', суперб: 'superb', камрі: 'camry', камри: 'camry',
   королла: 'corolla', корола: 'corolla', 'рав 4': 'rav4', рав4: 'rav4', пассат: 'passat', пасат: 'passat',
   гольф: 'golf', тігуан: 'tiguan', тигуан: 'tiguan', туссан: 'tucson', туксон: 'tucson',
   спортейдж: 'sportage', спортаж: 'sportage', меган: 'megane', ліф: 'leaf', лиф: 'leaf',
   фокус: 'focus', форестер: 'forester', 'модель 3': 'model 3',
-};
+}));
 
 // Кириличні літери, які виглядають як латинські: «Х5» і «X5» для людини однакові.
 const LOOKALIKES = { а: 'a', в: 'b', е: 'e', і: 'i', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x' };
@@ -44,6 +51,22 @@ export function brandKey(input) {
   return brandByAlias.get(value) ?? value;
 }
 
+// Дешеві моделі склеюють марку з моделлю: {brand: "BMW X5"} або {brand: "BMW", model: "BMW X5"}.
+export function splitName({ brand, model }) {
+  const split = (text, given) => {
+    const words = text.trim().split(/\s+/);
+    for (const n of [2, 1]) { // «Mercedes Benz» — два слова
+      const key = brandKey(words.slice(0, n).join(' '));
+      if (isKnownBrand(key) || key === given) return { brand: key, rest: words.slice(n).join(' ') };
+    }
+    return null;
+  };
+  const inModel = model && split(model, brand && brandKey(brand));
+  if (inModel) return { brand: inModel.brand, model: inModel.rest };
+  const inBrand = brand && split(brand);
+  return inBrand ? { brand: inBrand.brand, model: model || inBrand.rest } : { brand, model };
+}
+
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const isKnownBrand = (key) => Object.hasOwn(BRANDS, key);
@@ -56,7 +79,7 @@ export function modelName(input) {
     .replace(/[-\s]*(class|klasse|клас|класс)$/, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (MODELS[value]) return MODELS[value];
+  if (MODELS.has(value)) return MODELS.get(value);
   // Літери замінюємо лише в коротких кодах моделі (Х5, А6, С 200), а не у звичайних словах.
   return value
     .split(/([\s-])/)
@@ -77,6 +100,8 @@ export const displayModel = (name) =>
 // Власне написання продавця лишаємо, якщо воно латиницею і не суцільно малими літерами.
 export const modelLabel = (raw) =>
   /[а-яіїєґ]/i.test(raw) || raw === raw.toLowerCase() ? displayModel(modelName(raw)) : raw;
+
+export const PHONE_LIKE = /\+?\d[\d\s().-]{7,}\d/g;
 
 export function normalizePhone(input) {
   const raw = String(input ?? '').trim();

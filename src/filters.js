@@ -14,6 +14,7 @@ export function mergeFilters(current, changes, clear = []) {
   const notes = [];
   if (patch.brand) patch.brand = brandKey(patch.brand);
   if (patch.model) patch.model = modelName(patch.model);
+  for (const key of ['brand', 'model']) if (!patch[key]) delete patch[key];
 
   for (const key of clear.includes('all') ? FILTER_KEYS : clear) delete next[key];
   if (clear.includes('brand')) delete next.model; // модель без марки не має сенсу
@@ -39,6 +40,6 @@ export function mergeFilters(current, changes, clear = []) {
   }
 
   const merged = { ...next, ...patch };
-  const filters = Object.fromEntries(FILTER_KEYS.filter((key) => merged[key] != null).map((key) => [key, merged[key]]));
+  const filters = Object.fromEntries(FILTER_KEYS.filter((key) => merged[key]).map((key) => [key, merged[key]]));
   return { filters, notes };
 }

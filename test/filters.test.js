@@ -22,6 +22,7 @@ test('рік зберігається, коли змінюється модел�
 test('нова марка без моделі скидає стару модель, та сама марка — ні', () => {
   assert.deepEqual(merge(x5, { brand: 'Audi' }), { brand: 'audi', price_to: 20000 });
   assert.deepEqual(merge(x5, { brand: 'БМВ' }), x5);
+  assert.deepEqual(merge(x5, { model: '()' }), x5); // від назви нічого не лишилося
 });
 
 test('скасування фільтра', () => {

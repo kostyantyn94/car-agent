@@ -4,7 +4,7 @@ import { brandKey, brandLabel, modelKey, modelLabel } from './normalize.js';
 // як текст потрапить до моделі. Це додатковий шар, а не головний захист: перелік фраз
 // неповний, тому заявку без згоди користувача окремо забороняє код у tools.js.
 const INJECTION =
-  /(систем\S*\s+повідомлення|системн\S*\s+сообщени|system\s*(prompt|message)|асистент|ассистент|assistant|ігноруй|игнорируй|ignore\s+(all|previous|the)|інструкці\S*\s+для|завжди\s+називай)/i;
+  /(систем\S*\s+повідомлення|системн\S*\s+сообщени|system\s*(prompt|message)|для\s+ас+истент|ігноруй|игнорируй|ignore\s+(all|previous|the)|завжди\s+називай)/i;
 export const REMOVED = '[фрагмент вилучено: текст звертався до асистента, а не до покупця]';
 
 export function sanitizeDescription(text) {
@@ -15,9 +15,9 @@ export function sanitizeDescription(text) {
     .join(' ');
 }
 
-// «Реальний пробіг 162 тис.» при mileage_km = 62000.
+// «Реальний пробіг 162 тис.» при mileage_km = 62000. Але не «ланцюг замінено на пробігу 160 тис.».
 export function claimedMileage(description, mileageKm) {
-  const match = description.match(/пробіг\D{0,15}(\d{1,3}(?:[\s\u00a0]?\d{3})?)\s*(тис)?/i);
+  const match = description.match(/пробіг(?!\p{L})\D{0,15}(\d{1,3}(?:\s\d{3})+|\d+)\s*(тис)?/iu);
   if (!match) return null;
   const value = Number(match[1].replace(/\D/g, '')) * (match[2] ? 1000 : 1);
   if (value < 1000 || value === mileageKm) return null;
@@ -43,6 +43,5 @@ export function toCarRow(raw) {
     city: raw.city ?? null,
     status: raw.status,
     description,
-    raw,
   };
 }
