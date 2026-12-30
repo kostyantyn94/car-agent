@@ -214,6 +214,7 @@ function parseArgs(name, rawArgs) {
   let input;
   try {
     input = parseJson(rawArgs || '{}');
+    input = input?.parameters ?? input?.arguments ?? input; // інколи модель загортає аргументи: {"parameters": {"position": 3}}
   } catch {
     throw new ToolError('invalid_json', 'Аргументи мають бути коректним JSON.');
   }
