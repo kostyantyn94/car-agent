@@ -15,6 +15,7 @@ export const config = {
     baseUrl: (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
     apiKey: process.env.LLM_API_KEY || '',
     model: process.env.LLM_MODEL || '',
+    temperature: num('LLM_TEMPERATURE', 0), // вибір інструмента має бути однаковим, а не творчим
     timeoutMs: num('LLM_TIMEOUT_MS', 20_000),
     maxAttempts: num('LLM_MAX_ATTEMPTS', 3),
     retryBaseMs: 500, // пауза перед повтором: 0,5 с, 1 с…

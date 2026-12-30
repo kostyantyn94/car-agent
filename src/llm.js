@@ -18,7 +18,7 @@ const providerError = (httpStatus, raw, retryAfterMs) =>
 
 // Клієнт OpenAI-сумісного API на fetch. SDK не взяли свідомо: він має власні повтори й
 // таймаути, а нам треба, щоб кожна спроба була видна в трейсі й укладалася в спільний ліміт.
-export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retryBaseMs }) {
+export function createLlm({ baseUrl, apiKey, model, temperature, timeoutMs, maxAttempts, retryBaseMs }) {
   async function attempt(body, timeLeft) {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
@@ -50,6 +50,8 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
     return { message, usage: data.usage ?? null };
   }
 
+  let withTemperature = temperature !== undefined;
+
   return {
     model,
     // onAttempt отримує результат кожної спроби, зокрема невдалої.
@@ -57,8 +59,8 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
       if (!apiKey || !model) {
         throw new ApiError(503, 'llm_not_configured', 'Не задано LLM_API_KEY або LLM_MODEL');
       }
-      // Лише обов'язкові параметри: temperature чи max_tokens підтримують не всі сумісні моделі.
-      const body = { model, messages, tools, tool_choice: toolChoice };
+      // Решту параметрів підтримують не всі сумісні моделі.
+      const body = { model, messages, tools, tool_choice: toolChoice, ...(withTemperature && { temperature }) };
 
       for (let n = 1; ; n += 1) {
         const startedAt = Date.now();
@@ -70,6 +72,12 @@ export function createLlm({ baseUrl, apiKey, model, timeoutMs, maxAttempts, retr
         } catch (err) {
           await onAttempt({ output: err.output, usage: err.usage, error: describe(err), durationMs: Date.now() - startedAt });
           if (err instanceof MalformedResponse) throw err;
+          // gpt-5 та деякі інші моделі відхиляють temperature. Повторюємо без неї і більше її не надсилаємо.
+          if (err.httpStatus === 400 && body.temperature !== undefined && err.message.includes('temperature')) {
+            withTemperature = false;
+            delete body.temperature;
+            continue;
+          }
 
           const retryable = !err.httpStatus || err.httpStatus === 408 || err.httpStatus === 429 || err.httpStatus >= 500;
           const backoff = retryBaseMs * 2 ** (n - 1) * (0.5 + Math.random());

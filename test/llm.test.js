@@ -44,6 +44,14 @@ test('запит містить лише обов\'язкові параметр
   assert.deepEqual(attempts[0].usage, { prompt_tokens: 7, completion_tokens: 3 });
 });
 
+test('модель не приймає temperature: повторюємо без неї і більше не надсилаємо', async () => {
+  llm = createLlm({ baseUrl: `http://127.0.0.1:${server.address().port}/v1`, apiKey: 'secret', model: 'm1', temperature: 0, timeoutMs: 100, maxAttempts: 3, retryBaseMs: 5 });
+  replies = [ok, status(400, '{"error":{"message":"Unsupported value: \'temperature\' does not support 0 with this model."}}'), ok];
+  for (let i = 0; i < 3; i += 1) assert.equal((await chat()).message.content, 'Привіт');
+  assert.deepEqual(received.map((r) => r.body.temperature), [0, 0, undefined, undefined]);
+  assert.match(attempts[1].error, /^HTTP 400/); // відмову видно в трейсі
+});
+
 test('429, 5xx і мовчання повторюємо; кожна спроба є в трейсі', async () => {
   replies = [status(429), status(500), ok];
   assert.equal((await chat()).message.content, 'Привіт');
