@@ -4,8 +4,10 @@ import { bookingStatus } from './render.js';
 // Перевірка тексту моделі перед тим, як його побачить користувач.
 
 const NOT_FOR_HUMANS = /[a-z]_[a-z]|^[{[`]/i; // search_cars, price_to, <tool_call>, голий JSON
-// Твердження про дані, яких без інструмента модель знати не може: «нічого не знайдено», «місто не вказано».
-const DATA_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)|не (?:вказан|зазначен)|відсутн|недоступн/i;
+const SEARCH_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)/i;
+// «Місто не вказано»: так можна сказати лише про дані, які в оголошеннях справді бувають. «Графік роботи не вказано» — правда.
+const DENIAL = /не (?:вказан|зазначен)|відсутн|недоступн/i;
+const FIELD = /міст|розташ|пробіг|цін|пальн|двигун|короб/i;
 export const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’]ят)(ий|ій|а|я|у|ю|е|є)(?!\p{L})/iu;
 const hasPhone = (text) => (text.match(PHONE_LIKE) ?? []).some(normalizePhone);
 
@@ -34,9 +36,7 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
   // по пам'яті модель плутає дані, а на «правда, що пробіг 90 000?» просто погоджується.
   const sources = [JSON.stringify(turn.filters), ...toolCalls.map((call) => JSON.stringify(call.result))];
   const unknown = unknownNumbers(text, sources, turn.details.length ? turn.details : turn.list?.cars);
-  // Те саме з твердженнями без чисел («другий продається у Львові»), але про них перепитуємо лише раз:
-  // марку в тексті можна назвати й без фактів («можу показати BMW»).
-  const claim = toolCalls.length ? null : (text.match(DATA_CLAIM)?.[0] ?? (firstTry && turn.lastCars.length ? carStatement(text) : null));
+  const claim = toolCalls.length ? null : claimWithoutTool(text, firstTry && turn.lastCars.length > 0);
   if (unknown.length || claim) {
     const hint = toolCalls.length
       ? 'Відповідай лише за отриманими результатами. Чого там немає, про те скажи «в оголошенні не вказано».'
@@ -53,8 +53,14 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
 // Крапка в «2013 р. з пробігом» речення не закінчує.
 export const sentences = (text) => text.split(/(?<=[.!?…])\s+(?=[^\p{Ll}\d])|\n/u);
 
-const carStatement = (text) =>
-  sentences(text).find((s) => !s.trim().endsWith('?') && (ORDINAL.test(s) || s.split(/[^\p{L}-]+/u).some((word) => isKnownBrand(brandKey(word)))));
+// Твердження про дані, хоча модель не викликала жодного інструмента: «нічого не знайдено», «місто не вказано»,
+// «другий продається у Львові». Про останнє перепитуємо лише раз: марку можна назвати й без фактів («можу показати BMW»).
+function claimWithoutTool(text, checkCars) {
+  const aboutCar = (s) => ORDINAL.test(s) || s.split(/[^\p{L}-]+/u).some((word) => isKnownBrand(brandKey(word)));
+  return sentences(text).find(
+    (s) => SEARCH_CLAIM.test(s) || (DENIAL.test(s) && FIELD.test(s)) || (checkCars && !s.trim().endsWith('?') && aboutCar(s)),
+  );
+}
 
 const ASKS_TO_CONFIRM = /підтвердіть|підтверди(?!\p{L})|підтверджуєте|(?<!після (?:вашого )?)підтвердження|менеджер/iu;
 const ABOUT_BOOKING = /заявк|огляд|осмотр|(?<!\p{L})(ви|вас|вы)(?!\p{L})/iu;

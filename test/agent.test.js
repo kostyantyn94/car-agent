@@ -347,6 +347,8 @@ test('відповідь по пам\'яті: ціни, роки, пробіги
   assert.deepEqual(ids(await chat.send('У якому місті перший?')), [102]);
   llm.script(say('Другий BMW X5 продається у Львові.'), call(['get_car', { position: 2 }]), say('Він у Києві.')); // так помилилася gpt-oss-20b
   assert.deepEqual(ids(await chat.send('А другий де?')), [101]);
+  llm.script(say('Графік роботи в оголошеннях не вказано.')); // а це правда: таких даних у нас немає
+  assert.match((await chat.send('А в неділю працюєте?')).body.message.text, /^Графік роботи/);
   llm.script(say('Можу показати й Audi.'), say('Можу показати й Audi.')); // фактів тут немає, тому вдруге приймаємо
   assert.equal((await chat.send('Що ще вмієш?')).body.message.text, 'Можу показати й Audi.');
   llm.script(say('Ваш бюджет до $13 899, а яка марка?')); // фільтри й слова користувача повторювати можна
