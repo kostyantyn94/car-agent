@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "node --test \"test/*.test.js\"",
-    "eval": "node eval/run.js"
+    "eval": "node --env-file-if-exists=.env eval/run.js"
   },
   "dependencies": {
     "@koa/bodyparser": "^6.1.0",

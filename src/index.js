@@ -25,7 +25,6 @@ const shutdown = () => {
     await Promise.all([pool.end(), lockPool.end()]);
     process.exit(0);
   });
-  server.closeIdleConnections();
 };
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);

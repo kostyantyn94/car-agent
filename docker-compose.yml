@@ -19,6 +19,8 @@ services:
   app:
     build: .
     init: true
+    restart: on-failure
+    stop_grace_period: 45s # повідомлення в роботі встигає завершитися: на нього є 40 с
     depends_on:
       db:
         condition: service_healthy
