@@ -48,6 +48,17 @@ test('клієнт розірвав з\'єднання й повторив: от
   }
 });
 
+test('клієнт скасував зайву копію: наступне таке саме повідомлення не губиться', async () => {
+  const chat = await app.newChat();
+  llm.script(slow(150, say('Раз.')));
+  const first = chat.send('покажи ще');
+  await sleep(20);
+  await assert.rejects(chat.send('покажи ще', { signal: AbortSignal.timeout(50) }));
+  assert.equal((await first).body.message.text, 'Раз.'); // відповідь на першу копію дійшла
+  llm.script(say('Два.'));
+  assert.equal((await chat.send('покажи ще')).body.message.text, 'Два.');
+});
+
 test('однакове повідомлення після отриманої відповіді не губиться', async () => {
   const chat = await app.newChat();
   llm.script(call(['search_cars', {}]), say('Ось перші.'));
@@ -86,6 +97,14 @@ test('два різні повідомлення одночасно: оброб�
   assert.deepEqual(roles, ['user', 'assistant', 'user', 'assistant']);
 });
 
+test('id діалогу великими літерами — той самий діалог і той самий замок', async () => {
+  const chat = await app.newChat();
+  llm.script(slow(200, say('Вітаю!')), say('Знову вітаю!'));
+  const send = (id) => app.request('POST', `/conversations/${id}/messages`, { body: { text: 'Привіт' } });
+  const [a, b] = await Promise.all([send(chat.id), send(chat.id.toUpperCase())]);
+  assert.deepEqual(a.body, b.body);
+});
+
 test('різні діалоги не чекають один на одного', async () => {
   const chats = await Promise.all(Array.from({ length: 8 }, () => app.newChat()));
   llm.script(forever(slow(200, say('Вітаю!'))));
@@ -102,6 +121,30 @@ test('попереднє повідомлення обробляється на�
   const second = await chat.send('Агов');
   assert.deepEqual([second.status, second.body.error.code], [409, 'conversation_busy']);
   assert.equal((await first).status, 200);
+});
+
+test('один діалог не займає всю чергу: зайві його повідомлення отримують 409', async () => {
+  const [busy, other] = [await app.newChat(), await app.newChat()];
+  llm.script(forever(slow(200, say('Гаразд.'))));
+  const all = Array.from({ length: 8 }, (_, i) => busy.send(`Повідомлення ${i}`));
+  await sleep(50);
+  assert.equal((await other.send('Привіт')).status, 200);
+  const statuses = (await Promise.all(all)).map((r) => r.status);
+  assert.deepEqual([statuses.filter((s) => s === 200).length, statuses.filter((s) => s === 409).length], [5, 3]);
+  assert.equal((await busy.send('Агов')).status, 200); // черга звільнилася
+});
+
+test('обрив з\'єднання із замком не зупиняє сервіс', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const chat = await app.newChat();
+  llm.script(async () => {
+    await db.pool.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND query LIKE '%pg_advisory_lock%' AND pid <> pg_backend_pid()");
+    await sleep(100);
+    return say('Вітаю!');
+  });
+  assert.equal((await chat.send('Привіт')).status, 200);
+  llm.script(say('Слухаю.'));
+  assert.equal((await chat.send('Ти тут?')).status, 200);
 });
 
 test('збій провайдера: клієнт бачить код, стан не змінюється, повтор працює', async () => {

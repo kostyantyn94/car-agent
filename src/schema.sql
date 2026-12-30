@@ -13,16 +13,15 @@ CREATE TABLE IF NOT EXISTS cars (
   engine_l           numeric(3,1),           -- NULL: електромобіль або не вказано
   city               text,
   status             text NOT NULL,
-  description        text NOT NULL,          -- опис, придатний для моделі
-  raw                jsonb NOT NULL          -- оголошення без змін
+  description        text NOT NULL           -- опис, придатний для моделі
 );
 CREATE INDEX IF NOT EXISTS cars_search_idx ON cars (brand_key, price_usd) WHERE status = 'active';
 
 CREATE TABLE IF NOT EXISTS conversations (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   filters     jsonb NOT NULL DEFAULT '{}',
-  last_search jsonb,                         -- остання видача, яку бачив користувач: {ids, sort, page}
-  pending     jsonb,                         -- заявка, що чекає підтвердження: {car_id, phone, turn_id}
+  last_search jsonb,                         -- остання видача, яку бачив користувач: {ids, filters, sort, page}
+  pending     jsonb,                         -- заявка, що чекає підтвердження: {car_id, phone, turn_id}; turn_id — де про неї спитали
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
@@ -53,7 +52,7 @@ CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages (conversation_i
 CREATE TABLE IF NOT EXISTS trace_steps (
   id                bigserial PRIMARY KEY,
   conversation_id   uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-  request_id        uuid NOT NULL,           -- усі кроки одного повідомлення
+  message_id        uuid NOT NULL,           -- id відповіді асистента, до якої привів крок
   type              text NOT NULL CHECK (type IN ('llm', 'tool', 'guard')),
   name              text NOT NULL,           -- модель, інструмент або перевірка коду
   input             jsonb,

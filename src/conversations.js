@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { runAgent } from './agent.js';
-import { isConfirmation, isRefusal } from './confirmation.js';
+import { isConfirmation } from './confirmation.js';
 import { transaction } from './db.js';
 import { ApiError } from './errors.js';
-import { currentResults } from './tools.js';
+import { createConversationLock } from './lock.js';
+import { normalizePhone, PHONE_LIKE } from './normalize.js';
+import { searchToRemember } from './tools.js';
 import { createTrace } from './trace.js';
 
 const MAX_CONTEXT_CHARS = 1500;
@@ -18,49 +20,37 @@ export async function getConversation(db, id) {
 }
 
 export function createMessageHandler({ pool, lockPool, cars, llm, config }) {
-  return async function handleMessage({ conversationId, text, key }) {
-    await getConversation(pool, conversationId);
-    const seenTurnId = await lastTurnId(pool, conversationId); // до черги: далі видно, що сталося, поки чекали
+  const withLock = createConversationLock(lockPool);
 
-    return withConversationLock(lockPool, conversationId, async () => {
-      const repeated = await findRepeated(pool, { conversationId, text, key, seenTurnId });
+  // clientGone() каже, чи клієнт уже розірвав з'єднання й не отримає відповіді.
+  return async function handleMessage({ conversationId, text, key, clientGone }) {
+    const { id } = await getConversation(pool, conversationId); // id з бази: в адресі він міг бути великими літерами
+    const seenTurnId = await lastTurnId(pool, id); // до черги: що користувач міг бачити, коли писав це повідомлення
+
+    return withLock(id, async () => {
+      const repeated = await findRepeated(pool, { id, text, key, seenTurnId });
       if (repeated) {
-        await setDelivered(pool, repeated.id, true);
-        return { turnId: repeated.id, response: repeated.response, repeated: true };
+        if (!clientGone()) await pool.query('UPDATE turns SET delivered = true WHERE id = $1', [repeated.id]);
+        return { response: repeated.response, repeated: true };
       }
 
-      const { turn, history } = await loadTurn(pool, cars, conversationId, text, config.agent.historyMessages);
+      const messageId = randomUUID();
+      const { turn, history } = await loadTurn(pool, cars, { id, text, seenTurnId, historyMessages: config.agent.historyMessages });
       const answer = await runAgent({
         llm, cars, turn, history,
         userText: text,
-        trace: createTrace(pool, conversationId, randomUUID()),
+        trace: createTrace(pool, id, messageId),
         maxSteps: config.agent.maxSteps,
         deadline: Date.now() + config.agent.turnTimeoutMs,
       });
-      return commitTurn(pool, { conversationId, text, key, turn, answer });
+      const response = await commitTurn(pool, { id, messageId, text, key, turn, answer, delivered: !clientGone() });
+      return { response, repeated: false };
     });
   };
 }
 
-// Один діалог обробляє одне повідомлення за раз. Замок живе у з'єднанні з PostgreSQL, тому діє
-// між кількома екземплярами сервісу і зникає сам, якщо процес упав.
-async function withConversationLock(lockPool, conversationId, fn) {
-  const client = await lockPool.connect().catch(() => {
-    throw new ApiError(503, 'overloaded', 'Забагато одночасних повідомлень. Спробуйте пізніше.', { retryAfter: 5 });
-  });
-  try {
-    await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [conversationId]).catch((err) => {
-      if (err.code !== '55P03') throw err; // lock_not_available: вийшов lock_timeout
-      throw new ApiError(409, 'conversation_busy', 'Агент ще відповідає на попереднє повідомлення.', { retryAfter: 5 });
-    });
-    return await fn();
-  } finally {
-    client.release(true); // закриваємо з'єднання, разом із ним гарантовано зникає замок
-  }
-}
-
-async function lastTurnId(db, conversationId) {
-  const { rows } = await db.query('SELECT max(id) AS id FROM turns WHERE conversation_id = $1', [conversationId]);
+async function lastTurnId(db, id) {
+  const { rows } = await db.query('SELECT max(id) AS id FROM turns WHERE conversation_id = $1', [id]);
   return rows[0].id ?? 0;
 }
 
@@ -69,9 +59,9 @@ async function lastTurnId(db, conversationId) {
 //  2) такий самий текст прийшов, поки ми обробляли першу копію;
 //  3) такий самий текст, а відповідь на попередній не дійшла: клієнт розірвав з'єднання.
 // Однаковий текст після доставленої відповіді — нове повідомлення («покажи ще», «так»).
-async function findRepeated(db, { conversationId, text, key, seenTurnId }) {
+async function findRepeated(db, { id, text, key, seenTurnId }) {
   if (key) {
-    const { rows } = await db.query('SELECT * FROM turns WHERE conversation_id = $1 AND idempotency_key = $2', [conversationId, key]);
+    const { rows } = await db.query('SELECT * FROM turns WHERE conversation_id = $1 AND idempotency_key = $2', [id, key]);
     if (rows[0] && rows[0].user_text !== text) {
       throw new ApiError(422, 'idempotency_key_reused', 'Цей Idempotency-Key уже використано з іншим текстом');
     }
@@ -82,33 +72,33 @@ async function findRepeated(db, { conversationId, text, key, seenTurnId }) {
      WHERE conversation_id = $1 AND user_text = $2 AND idempotency_key IS NULL
        AND (id > $3 OR (NOT delivered AND id = (SELECT max(id) FROM turns WHERE conversation_id = $1)))
      ORDER BY id DESC LIMIT 1`,
-    [conversationId, text, seenTurnId],
+    [id, text, seenTurnId],
   );
   return rows[0];
 }
 
-export const setDelivered = (db, turnId, delivered) => db.query('UPDATE turns SET delivered = $2 WHERE id = $1', [turnId, delivered]);
-
 // Збирає робочий стан ходу з бази. Джерело правди — БД, а не історія повідомлень.
-async function loadTurn(pool, cars, conversationId, text, historyMessages) {
-  const conversation = await getConversation(pool, conversationId);
-  const [history, requests, digits, previousTurnId, lastCars, pending] = await Promise.all([
+async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
+  const conversation = await getConversation(pool, id);
+  const [history, requests, withDigits, lastCars, pending] = await Promise.all([
     pool.query(
       `SELECT role, left(context_text, ${MAX_CONTEXT_CHARS}) AS text FROM messages
        WHERE conversation_id = $1 ORDER BY seq DESC LIMIT $2`,
-      [conversationId, historyMessages],
+      [id, historyMessages],
     ),
-    pool.query('SELECT car_id, phone FROM viewing_requests WHERE conversation_id = $1 ORDER BY created_at', [conversationId]),
     pool.query(
-      `SELECT string_agg(regexp_replace(text, '\\D', '', 'g'), ' ') AS digits FROM messages
-       WHERE conversation_id = $1 AND role = 'user'`,
-      [conversationId],
+      `SELECT r.car_id, r.phone, c.brand, c.model, c.year FROM viewing_requests r JOIN cars c ON c.id = r.car_id
+       WHERE r.conversation_id = $1 ORDER BY r.created_at`,
+      [id],
     ),
-    lastTurnId(pool, conversationId),
+    pool.query(`SELECT text FROM messages WHERE conversation_id = $1 AND role = 'user' AND text ~ '\\d.*\\d'`, [id]),
     cars.getMany(conversation.last_search?.ids ?? []),
-    isRefusal(text) ? null : loadPending(cars, conversation),
+    loadPending(pool, cars, conversation),
   ]);
 
+  // Згода діє, лише якщо користувач бачив запитання: воно з'явилося до цього повідомлення й дійшло до нього.
+  const wasAsked = pending && pending.turnId <= seenTurnId && pending.delivered;
+  const userTexts = [...withDigits.rows.map((m) => m.text), text];
   return {
     history: history.rows.reverse(),
     turn: {
@@ -116,60 +106,64 @@ async function loadTurn(pool, cars, conversationId, text, historyMessages) {
       lastSearch: conversation.last_search,
       lastCars,
       pending,
-      confirmed: pending !== null && isConfirmation(text, { ...pending, justAsked: pending.turnId === previousTurnId }),
+      confirmed: Boolean(wasAsked) && isConfirmation(text, pending),
       requests: requests.rows,
-      userDigits: `${digits.rows[0].digits ?? ''} ${text.replace(/\D/g, '')}`, // щоб звірити телефон
-      view: null, // авто, про які йдеться у відповіді: { type: 'search' | 'details', cars, … }
+      userPhones: userTexts.flatMap((t) => t.match(PHONE_LIKE) ?? []).map(normalizePhone), // щоб модель не вигадала номер
+      // Що зробили інструменти в цьому повідомленні:
+      list: null, // пошук: { cars, total, uncertain, filters, sort, page, first, advice }
+      details: [], // авто, дані яких запитала модель
       booking: null, // що сталося із заявкою: { status, car, phone }
     },
   };
 }
 
-async function loadPending(cars, { pending, last_search: lastSearch }) {
+async function loadPending(pool, cars, { id, pending }) {
   if (!pending) return null;
   const [car] = await cars.getMany([pending.car_id]);
-  const position = (lastSearch?.ids ?? []).indexOf(pending.car_id) + 1;
-  return { car, phone: pending.phone, position, turnId: pending.turn_id };
+  const { rows } = await pool.query(
+    'SELECT delivered, id = (SELECT max(id) FROM turns WHERE conversation_id = $1) AS is_last FROM turns WHERE id = $2',
+    [id, pending.turn_id],
+  );
+  return { car, phone: pending.phone, turnId: pending.turn_id, delivered: rows[0].delivered, justAsked: rows[0].is_last };
+}
+
+// Заявка, про яку спитали раніше, чекає далі, лише якщо користувач щось уточнив про те саме авто.
+// Будь-що інше («краще третій», «ні», новий пошук) означає, що перед створенням треба спитати ще раз.
+function nextPending({ booking, pending }, { text, answer, turnId }) {
+  if (booking) return booking.status === 'confirm' ? { car_id: booking.car.id, phone: booking.phone, turn_id: turnId } : null;
+  const isAboutSameCar = pending && text.includes('?') && answer.cars.every((car) => car.id === pending.car.id);
+  return isAboutSameCar ? { car_id: pending.car.id, phone: pending.phone, turn_id: pending.turnId } : null;
 }
 
 // Усе, що змінив хід, з'являється в базі разом або не з'являється зовсім. Тому після збою
 // клієнт може просто надіслати повідомлення ще раз.
-async function commitTurn(pool, { conversationId, text, key, turn, answer }) {
-  const message = { id: randomUUID(), role: 'assistant', text: answer.text };
+async function commitTurn(pool, { id, messageId, text, key, turn, answer, delivered }) {
   const response = {
-    message,
-    cars: answer.cars.map(({ id, brand, model, year, price_usd }) => ({ id, brand, model, year, price_usd })),
+    message: { id: messageId, role: 'assistant', text: answer.text },
+    cars: answer.cars.map((car) => ({ id: car.id, brand: car.brand, model: car.model, year: car.year, price_usd: car.price_usd })),
     filters: turn.filters,
   };
 
-  return transaction(pool, async (db) => {
+  await transaction(pool, async (db) => {
     const { rows } = await db.query(
-      `INSERT INTO turns (conversation_id, user_text, idempotency_key, response) VALUES ($1, $2, $3, $4) RETURNING id`,
-      [conversationId, text, key, response],
+      `INSERT INTO turns (conversation_id, user_text, idempotency_key, response, delivered) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [id, text, key, response, delivered],
     );
-    const turnId = rows[0].id;
-
     await db.query(
       `INSERT INTO messages (id, conversation_id, role, text, context_text)
        VALUES ($1, $3, 'user', $4, $4), ($2, $3, 'assistant', $5, $6)`,
-      [randomUUID(), message.id, conversationId, text, answer.text, answer.contextText],
+      [randomUUID(), messageId, id, text, answer.text, answer.contextText],
     );
-
-    const { booking } = turn;
-    if (booking?.status === 'created') {
+    if (turn.booking?.status === 'created') {
       await db.query(
         `INSERT INTO viewing_requests (conversation_id, car_id, phone) VALUES ($1, $2, $3)
          ON CONFLICT (conversation_id, car_id, phone) DO NOTHING`,
-        [conversationId, booking.car.id, booking.phone],
+        [id, turn.booking.car.id, turn.booking.phone],
       );
     }
-    const kept = turn.pending && { car_id: turn.pending.car.id, phone: turn.pending.phone, turn_id: turn.pending.turnId };
-    const asked = booking?.status === 'confirm' && { car_id: booking.car.id, phone: booking.phone, turn_id: turnId };
-    const pending = booking ? asked || null : kept;
-
     await db.query('UPDATE conversations SET filters = $2, last_search = $3, pending = $4 WHERE id = $1', [
-      conversationId, turn.filters, currentResults(turn), pending,
+      id, turn.filters, searchToRemember(turn), nextPending(turn, { text, answer, turnId: rows[0].id }),
     ]);
-    return { turnId, response, repeated: false };
   });
+  return response;
 }

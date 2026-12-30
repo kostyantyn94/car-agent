@@ -68,6 +68,10 @@ test('помилки мають формат { error: { code, message } } і в�
     assert.deepEqual(Object.keys(res.body), ['error']);
     assert.equal(typeof res.body.error.message, 'string');
   }
+  const gzip = await app.request('POST', `/conversations/${id}/messages`, { body: { text: 'x' }, headers: { 'content-encoding': 'gzip' } });
+  assert.deepEqual([gzip.status, gzip.body.error.code], [400, 'invalid_request']);
+  const longKey = await app.request('POST', `/conversations/${id}/messages`, { body: { text: 'x' }, headers: { 'idempotency-key': 'k'.repeat(201) } });
+  assert.deepEqual([longKey.status, longKey.body.error.code], [400, 'invalid_request']);
   const broken = await fetch(`${app.base}/conversations/${id}/messages`, { method: 'POST', body: '{"text":', headers: { 'content-type': 'application/json' } });
   assert.deepEqual([broken.status, (await broken.json()).error.code], [400, 'invalid_request']);
 });

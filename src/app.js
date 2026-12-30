@@ -2,18 +2,25 @@ import { bodyParser } from '@koa/bodyparser';
 import Router from '@koa/router';
 import Koa from 'koa';
 import { createCarRepository } from './cars.js';
-import { createMessageHandler, getConversation, isUuid, setDelivered } from './conversations.js';
+import { createMessageHandler, getConversation, isUuid } from './conversations.js';
 import { ApiError } from './errors.js';
 import { cleanString } from './json.js';
 import { readTrace } from './trace.js';
 
 const MAX_TEXT_LENGTH = 2000;
+const MAX_KEY_LENGTH = 200;
 
 function readText(body) {
   const text = typeof body?.text === 'string' ? cleanString(body.text).trim() : '';
   if (!text) throw new ApiError(400, 'invalid_request', 'Поле text має бути непорожнім рядком');
   if (text.length > MAX_TEXT_LENGTH) throw new ApiError(400, 'text_too_long', `Повідомлення довше за ${MAX_TEXT_LENGTH} символів`);
   return text;
+}
+
+function readKey(ctx) {
+  const key = ctx.get('Idempotency-Key');
+  if (key.length > MAX_KEY_LENGTH) throw new ApiError(400, 'invalid_request', `Idempotency-Key довший за ${MAX_KEY_LENGTH} символів`);
+  return key || null;
 }
 
 // Усі помилки виходять у форматі контракту: { "error": { "code", "message" } }.
@@ -52,15 +59,12 @@ export function createApp({ pool, lockPool, llm, config }) {
   });
 
   router.post('/conversations/:id/messages', async (ctx) => {
-    const { turnId, response, repeated } = await handleMessage({
+    const { response, repeated } = await handleMessage({
       conversationId: ctx.params.id,
       text: readText(ctx.request.body),
-      key: ctx.get('Idempotency-Key').slice(0, 200) || null,
+      key: readKey(ctx),
+      clientGone: () => ctx.res.closed,
     });
-
-    // Клієнт пішов, не дочекавшись: на повтор треба віддати готову відповідь, а не обробляти вдруге.
-    if (ctx.res.closed) await setDelivered(pool, turnId, false);
-
     if (repeated) ctx.set('Idempotent-Replay', 'true');
     ctx.body = response;
   });
@@ -88,7 +92,11 @@ export function createApp({ pool, lockPool, llm, config }) {
 
   const app = new Koa();
   app.use(handleErrors);
-  app.use(bodyParser({ enableTypes: ['json'], jsonLimit: '64kb' }));
+  app.use(bodyParser({
+    enableTypes: ['json'],
+    jsonLimit: '64kb',
+    onError: (err) => { throw Object.assign(err, { status: err.status ?? 400 }); }, // наприклад, зіпсований gzip
+  }));
   app.use(router.routes());
   app.use(router.allowedMethods());
   return app;

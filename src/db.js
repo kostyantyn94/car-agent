@@ -7,8 +7,11 @@ pg.types.setTypeParser(pg.types.builtins.INT8, Number);
 
 export function createPool(connectionString, options = {}) {
   const pool = new pg.Pool({ connectionString, ...options });
-  // Без обробника обрив неактивного з'єднання завершив би процес.
-  pool.on('error', (err) => console.error('postgres:', err.message));
+  // Без обробників обрив з'єднання завершив би весь процес. Пул стежить лише за вільними з'єднаннями,
+  // а з'єднання із замком чекає на модель у роботі, тому слухаємо кожне.
+  const log = (err) => console.error('postgres:', err.message);
+  pool.on('error', log);
+  pool.on('connect', (client) => client.on('error', log));
   return pool;
 }
 
