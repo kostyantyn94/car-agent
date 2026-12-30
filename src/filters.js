@@ -52,9 +52,9 @@ export function notAsked(changes, current, { userText, userTexts }) {
 // BMW X5 → «А тепер Audi A6» → «Зроби бюджет до 15 тисяч»: про X5 користувач говорив раніше, ніж про A6.
 function isLeftBehind({ brand, model }, current, userTexts) {
   const lastMention = (car) => userTexts.findLastIndex((text) => mentions(text, car));
-  const next = { brand: brand ?? current.brand, model };
-  const asked = next.brand ? lastMention(next) : -1;
-  return asked >= 0 && asked < lastMention(current);
+  const isSameBrand = !brand || brandKey(brand) === current.brand;
+  const asked = lastMention({ brand, model: model ?? (isSameBrand ? current.model : undefined) });
+  return asked >= 0 && asked < lastMention(current); // asked = -1: такої назви код у тексті не впізнав, довіряємо моделі
 }
 
 // «20 000», «20 тисяч», «20к», «15,5 тис.» → 20000, 20, 20, 15.5.

@@ -35,6 +35,7 @@ test('повідомлення про межі не повертає авто, �
   assert.deepEqual(ignored(['Знайди БМВ х5', 'А тепер Audi A6', 'Зроби бюджет до 15 тисяч'], car), ['brand', 'model']);
   assert.deepEqual(ignored(['X5', 'А тепер 520d', 'до 15 тисяч'], car, { brand: 'bmw', model: '520' }), ['brand', 'model']);
   assert.deepEqual(ignored(['BMW X5', 'Покажи всі BMW', 'до 15 тисяч'], car, { brand: 'bmw' }), ['brand', 'model']);
+  for (const same of [{}, { brand: 'Audi' }, { model: 'A6' }]) assert.deepEqual(ignored(['Audi', 'А тепер A6', 'до 15 тисяч'], same), []); // нічого не змінила
   for (const texts of [
     ['BMW X5', 'А тепер Audi A6', 'А X5 до 15 тисяч є?'], // назвав зараз
     ['Audi A6', 'Тепер BMW X5', 'До 15 тисяч'], // назвав останнім, але пошуку ще не було
