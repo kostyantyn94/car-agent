@@ -30,6 +30,9 @@ test('скасування фільтра', () => {
   assert.deepEqual(merge(x5, {}, ['all']), {});
   assert.deepEqual(merge(x5, { brand: 'Toyota' }, ['all']), { brand: 'toyota' });
   assert.deepEqual(merge(x5, { price_to: 9000 }, ['price_to']), { ...x5, price_to: 9000 }); // нове значення важливіше
+  // gpt-oss-20b разом зі скасуванням повторює старе значення
+  assert.deepEqual(merge({ ...x5, fuel: 'diesel' }, { brand: 'BMW', fuel: 'diesel' }, ['fuel']), x5);
+  assert.deepEqual(merge(x5, { brand: 'BMW' }, ['all']), { brand: 'bmw' }); // «почнімо заново, BMW»
 });
 
 test('нова межа скидає стару, якщо вони суперечать', () => {

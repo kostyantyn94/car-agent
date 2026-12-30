@@ -5,12 +5,11 @@ import { bookingText, carLine, describeFilters } from './render.js';
 // contextText — те, що модель побачить в історії. Список туди не входить: він є в стані діалогу,
 // а побачивши його в історії, модель починає друкувати такі списки сама.
 export function composeAnswer(turn, modelText) {
-  const { booking } = turn;
+  const { view, booking } = turn;
   if (booking) {
     const text = bookingText[booking.status](booking);
     return { text, contextText: text, cars: booking.status === 'sold' ? [] : [booking.car] };
   }
-  const view = turn.view ?? viewFromText(modelText, turn.lastCars);
   if (!view) return { text: modelText, contextText: modelText, cars: [] };
 
   if (view.type === 'search') {
@@ -21,14 +20,6 @@ export function composeAnswer(turn, modelText) {
   return { text: [modelText, facts].filter(Boolean).join('\n\n'), contextText: modelText || facts, cars: view.cars };
 }
 
-// Модель відповіла зі стану, без інструментів («найдешевший — BMW за $13 900»).
-// Авто з останньої видачі впізнаємо за маркою й точною ціною, щоб cars відповідав тексту.
-function viewFromText(text, lastCars) {
-  const prices = amounts(text).filter((a) => a.unit === 'money').map((a) => a.value);
-  const cars = lastCars.filter((car) => prices.includes(car.price_usd) && text.includes(car.brand));
-  return cars.length ? { type: 'details', cars } : null;
-}
-
 function searchFacts({ cars, total, uncertain, filters, first, advice }) {
   const range = cars.length > 1 ? `${first}–${first + cars.length - 1}` : first;
   const shown = cars.length > 0 && cars.length < total ? `, показано ${range}` : '';
@@ -37,7 +28,7 @@ function searchFacts({ cars, total, uncertain, filters, first, advice }) {
     total > 0 && cars.length === 0 ? 'Більше авто за цими умовами немає.' : '',
     `Умови пошуку: ${describeFilters(filters)}. Знайдено: ${total}${shown}.`,
     advice,
-    uncertain ? `Ще ${uncertain} авто не показано: пробіг у них не вказано або він суперечливий.` : '',
+    uncertain ? `Ще ${uncertain} авто не показано: пробіг не вказано або він суперечливий.` : '',
   ].filter(Boolean);
 }
 

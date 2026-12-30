@@ -57,7 +57,7 @@ export const toolDefinitions = [
     fuel: { type: 'string', enum: FUELS },
     clear_filters: {
       type: 'array', items: { type: 'string', enum: [...FILTER_KEYS, 'all'] },
-      description: 'Фільтри, які користувач скасував. all — почати пошук заново',
+      description: 'Фільтри, які користувач скасував: «будь-яка ціна» → ["price_from","price_to"]. 0 чи null фільтр не скасовує. all — почати заново',
     },
     sort: { type: 'string', enum: SORTS, description: 'Лише якщо користувач просить інший порядок' },
     show_more: { type: 'boolean', description: 'true для «покажи ще»: наступні авто за тими самими умовами' },

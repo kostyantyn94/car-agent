@@ -10,14 +10,15 @@ const RANGES = [['year_from', 'year_to'], ['price_from', 'price_to']];
 //  - скасувати фільтр можна тільки явно, через clear.
 export function mergeFilters(current, changes, clear = []) {
   const next = { ...current };
+  const patch = { ...changes };
   const notes = [];
+  if (patch.brand) patch.brand = brandKey(patch.brand);
+  if (patch.model) patch.model = modelName(patch.model);
 
   for (const key of clear.includes('all') ? FILTER_KEYS : clear) delete next[key];
   if (clear.includes('brand')) delete next.model; // модель без марки не має сенсу
-
-  const patch = { ...changes };
-  if (patch.brand) patch.brand = brandKey(patch.brand);
-  if (patch.model) patch.model = modelName(patch.model);
+  // Слабка модель разом зі скасуванням часто повторює старе значення. Це не зміна, скасування важливіше.
+  for (const key of clear) if (patch[key] === current[key]) delete patch[key];
 
   if (patch.brand && patch.brand !== next.brand && !patch.model && next.model) {
     notes.push(`модель ${next.model} скинуто, бо змінилася марка`);

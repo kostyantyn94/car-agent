@@ -12,9 +12,8 @@ const FALLBACK = 'Не вдалося сформувати відповідь. �
 // Один хід агента: від повідомлення користувача до відповіді. Модель вирішує, що викликати.
 // Код виконує виклики, рахує кроки, перевіряє фінальний текст і додає до нього факти.
 export async function runAgent({ llm, cars, trace, turn, history, userText, maxSteps, deadline }) {
-  const state = describeState(turn);
-  const messages = buildMessages(state, history, userText);
-  const seen = [state, ...history.map((m) => m.text), userText]; // звідки модель могла взяти числа
+  const messages = buildMessages(describeState(turn), history, userText);
+  const toolResults = [];
   let badAnswers = 0;
   let fallback = FALLBACK;
 
@@ -22,7 +21,7 @@ export async function runAgent({ llm, cars, trace, turn, history, userText, maxS
     const startedAt = Date.now();
     const result = await runTool(name, args, turn, cars);
     await trace.tool({ name, args, result, durationMs: Date.now() - startedAt });
-    seen.push(JSON.stringify(result));
+    toolResults.push(JSON.stringify(result));
     return result;
   };
 
@@ -51,7 +50,7 @@ export async function runAgent({ llm, cars, trace, turn, history, userText, maxS
       return composeAnswer(turn);
     }
 
-    const problem = findProblem(reply.text, turn, seen);
+    const problem = findProblem(reply.text, { turn, userText, toolResults });
     if (!problem) return composeAnswer(turn, reply.text);
 
     await trace.guard(problem.code, { text: reply.text, message: problem.message });
@@ -114,6 +113,7 @@ function isJson(text) {
 }
 
 const TOOL_CALL_AS_TEXT = /<\/?tool_call>|<function=|"name"\s*:\s*"(search_cars|get_car|get_model_summary|create_viewing_request)"/;
+const SEARCH_CLAIM = /знайдено|знайшов|знайшла|знайшлося|знайшлось/i;
 const PHONE = /(\+\s?\d|(?<!\d)0)([\s()-]?\d){8,}/;
 const BOOKING_CLAIM = /заявк\S*([^.!?\n]{0,40})(створен|оформлен|прийнят)|створи(в|ла) заявк|записа(в|ла|но) вас|вас записан/i;
 
@@ -124,7 +124,7 @@ function talksAboutBooking(text) {
 }
 
 // Перевірка фінального тексту. Повертає, що не так, підказку для моделі й текст на випадок, якщо вона не виправиться.
-function findProblem(text, turn, seen) {
+function findProblem(text, { turn, userText, toolResults }) {
   if (!text || TOOL_CALL_AS_TEXT.test(text)) {
     return { code: 'unusable_answer', message: 'Відповідь порожня або містить виклик інструмента текстом. Дай звичайну відповідь.', fallback: FALLBACK };
   }
@@ -136,12 +136,15 @@ function findProblem(text, turn, seen) {
       fallback: 'Заявку ще не створено. Напишіть, яке авто з видачі вас цікавить, і ваш номер телефону.',
     };
   }
-  const unknown = unknownAmounts(text, seen, turn.view?.cars);
-  if (unknown.length) {
+  // Числа модель бере зі слів користувача, його фільтрів та інструментів цього ходу.
+  // Минулі відповіді не рахуються: по пам'яті модель плутає дані.
+  const unknown = unknownAmounts(text, [userText, JSON.stringify(turn.filters), ...toolResults], turn.view?.cars);
+  const searchClaim = toolResults.length ? null : text.match(SEARCH_CLAIM)?.[0]; // «не знайдено», хоча пошуку не було
+  if (unknown.length || searchClaim) {
     return {
-      code: 'unknown_amounts',
-      message: `Цих чисел немає в даних: ${unknown.join(', ')}. Напиши відповідь без них або візьми дані через get_car.`,
-      fallback: 'Не можу підтвердити ці цифри даними оголошень. Уточніть, яке авто вас цікавить, і я перевірю.',
+      code: 'unverified_facts',
+      message: `Цього немає в результатах інструментів: ${[...unknown, searchClaim].filter(Boolean).join(', ')}. Спершу виклич search_cars або get_car, а потім відповідай.`,
+      fallback: 'Не можу підтвердити це даними оголошень. Уточніть, яке авто вас цікавить, і я перевірю.',
     };
   }
   return null;

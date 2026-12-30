@@ -206,7 +206,7 @@ test('вигадані ціна й пробіг не доходять до ко�
   assert.match(stubborn.body.message.text, /^Дані з оголошення:\n• BMW X5, 2013 — \$17 900, 214 000 км/);
 
   llm.script(say('Він коштує $99 000.'), say('Точно $99 000.')); // відповідь без жодного інструмента
-  assert.match((await chat.send('Скільки коштує?')).body.message.text, /Не можу підтвердити/);
+  assert.match((await chat.send('Скільки коштує?')).body.message.text, /^Не можу підтвердити/);
 });
 
 test('про невідомий і суперечливий пробіг код каже сам', async () => {
@@ -216,17 +216,18 @@ test('про невідомий і суперечливий пробіг код 
   assert.match(text, /пробіг суперечливий \(62 000 км у полі, 162 000 км в описі\)/);
   assert.match(text, /Audi A6, 2012 — \$12 300, пробіг не вказано/);
   llm.script(call(['search_cars', { brand: 'Mazda', mileage_to: 200000 }]), say('Не знайшов.'));
-  assert.match((await chat.send('Mazda до 200 тисяч пробігу')).body.message.text, /Ще 1 авто не показано: пробіг/);
+  assert.match((await chat.send('Mazda до 200 тисяч пробігу')).body.message.text, /Ще 1 авто не показано: пробіг не вказано/);
 });
 
-test('модель відповіла про авто з видачі без інструментів: cars усе одно відповідає тексту', async () => {
+test('відповідь по пам\'яті: ціни, пробіги й результати пошуку приймаємо лише від інструментів цього ходу', async () => {
   const chat = await chatWithResults();
-  llm.script(say('Найдешевший — BMW X5 2011 року за $13 900.'));
+  llm.script(say('Найдешевший — BMW X5 за $13 900.'), call(['get_car', { position: 4 }]), say('Найдешевший — за $13 900.'));
   const res = await chat.send('Який найдешевший?');
-  assert.deepEqual(ids(res), [106]);
-  assert.match(res.body.message.text, /• BMW X5, 2011 — \$13 900, 268 000 км/);
-  llm.script(say('Оглянути авто можна після заявки.'));
-  assert.deepEqual(ids(await chat.send('А як оглянути?')), []);
+  assert.deepEqual(ids(res), [106]); // cars відповідає тексту
+  llm.script(say('Нічого не знайдено.'), call(['search_cars', { price_to: 13899 }]), say('Дешевших немає.'));
+  assert.equal((await chat.send('Дай дешевше')).body.filters.price_to, 13899);
+  llm.script(say('Ваш бюджет до $13 899, а яка марка?')); // фільтри й слова користувача повторювати можна
+  assert.match((await chat.send('Який у мене бюджет?')).body.message.text, /^Ваш бюджет/);
 });
 
 test('загальне запитання про модель не змінює пошук', async () => {
