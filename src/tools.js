@@ -129,6 +129,8 @@ const handlers = {
       const brands = await cars.brandsOfModel(changes.model);
       if (brands.length === 1) [changes.brand] = brands;
     }
+    // «Покажи всі BMW» після X5: користувач назвав марку без моделі. Якщо марку просто повторила LLM, модель лишається.
+    if (changes.brand && !changes.model && mentions(turn.userText, changes.brand)) cancelled.push('model');
     const { filters, notes } = mergeFilters(turn.filters, changes, [...clear, ...cancelled]);
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову.
     // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.

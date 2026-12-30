@@ -51,6 +51,14 @@ test('назвали лише модель: марка перемикаєтьс�
   assert.deepEqual([body.filters.brand, body.filters.model, body.cars], ['bmw', 'a6', []]);
 });
 
+test('«усі BMW» після X5: марка без моделі скидає модель, лише якщо марку назвав користувач', async () => {
+  const chat = await chatWithResults();
+  llm.script(call(['search_cars', { brand: 'BMW', price_to: 15000 }]), say('Ось X5.'));
+  assert.deepEqual((await chat.send('До 15 тисяч')).body.filters, { brand: 'bmw', model: 'x5', price_to: 15000 });
+  llm.script(call(['search_cars', { brand: 'BMW', model: null }]), say('Ось усі BMW.'));
+  assert.deepEqual((await chat.send('Покажи всі БМВ')).body.filters, { brand: 'bmw', price_to: 15000 });
+});
+
 test('null замість «не вказано» не скасовує фільтр', async () => {
   const chat = await chatWithResults();
   llm.script(call(['search_cars', { fuel: 'дизель', price_to: null, brand: '', city: 'Київ' }]), say('Дизельні.'));
