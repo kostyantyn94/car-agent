@@ -4,7 +4,8 @@ import { bookingStatus } from './render.js';
 // Перевірка тексту моделі перед тим, як його побачить користувач.
 
 const NOT_FOR_HUMANS = /[a-z]_[a-z]|^[{[`]/i; // search_cars, price_to, <tool_call>, голий JSON
-const SEARCH_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)/i;
+// Твердження про дані, яких без інструмента модель знати не може: «нічого не знайдено», «в оголошенні місто не вказано».
+const DATA_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)|оголошенн[^.!?\n]* не (?:вказан|зазначен)|не (?:вказан|зазначен)[^.!?\n]* оголошенн/i;
 const hasPhone = (text) => (text.match(PHONE_LIKE) ?? []).some(normalizePhone);
 
 // Повертає, що не так: код для трейсу, пояснення для моделі й текст на випадок, якщо вона не виправиться.
@@ -32,14 +33,14 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
   // по пам'яті модель плутає дані, а на «правда, що пробіг 90 000?» просто погоджується.
   const sources = [JSON.stringify(turn.filters), ...toolCalls.map((call) => JSON.stringify(call.result))];
   const unknown = unknownNumbers(text, sources, turn.details.length ? turn.details : turn.list?.cars);
-  const searchClaim = toolCalls.length ? null : text.match(SEARCH_CLAIM)?.[0]; // «не знайдено», хоча пошуку не було
-  if (unknown.length || searchClaim) {
+  const claim = toolCalls.length ? null : text.match(DATA_CLAIM)?.[0];
+  if (unknown.length || claim) {
     const hint = toolCalls.length
       ? 'Відповідай лише за отриманими результатами. Чого там немає, про те скажи «в оголошенні не вказано».'
       : 'Спершу виклич інструмент: get_car для авто, про які йдеться, або search_cars для нового пошуку.';
     return {
       code: 'unverified_facts',
-      message: `Цього немає в результатах інструментів: ${[...unknown, searchClaim].filter(Boolean).join(', ')}. ${hint}`,
+      message: `Цього немає в результатах інструментів: ${[...unknown, claim].filter(Boolean).join(', ')}. ${hint}`,
       fallback: 'Не вдалося підтвердити відповідь даними оголошень. Уточніть, будь ласка, марку, модель або бюджет.',
     };
   }

@@ -51,13 +51,21 @@ test('назвали лише модель: марка перемикаєтьс�
   assert.deepEqual([body.filters.brand, body.filters.model, body.cars], ['bmw', 'a6', []]);
 });
 
-test('null замість «не вказано» не скасовує фільтр, модель про це дізнається', async () => {
+test('null замість «не вказано» не скасовує фільтр', async () => {
   const chat = await chatWithResults();
   llm.script(call(['search_cars', { fuel: 'дизель', price_to: null, brand: '', city: 'Київ' }]), say('Дизельні.'));
   const res = await chat.send('Лише дизель');
   assert.deepEqual(res.body.filters, { brand: 'bmw', model: 'x5', price_to: 20000, fuel: 'diesel' });
   const { output } = (await chat.steps()).filter((s) => s.type === 'tool').at(-1);
-  assert.match(output.ignored.join(), /price_to: фільтр діє далі.*city: такого параметра немає/);
+  assert.deepEqual([output.filters.price_to, output.unknown_parameters], [20000, ['city']]);
+});
+
+test('користувач скасував умову словами, а модель передала нуль, вигадану межу або старе значення', async () => {
+  for (const price_to of [0, 1_000_000, 20000]) {
+    const chat = await chatWithResults();
+    llm.script(call(['search_cars', { brand: 'Audi', model: 'A6', price_to }]), say('Ось A6.'));
+    assert.deepEqual((await chat.send('Тепер Audi A6, ціна будь-яка')).body.filters, { brand: 'audi', model: 'a6' });
+  }
 });
 
 test('модель заповнила всі поля нулями й порожніми рядками: це «не вказано», а не нові умови', async () => {
@@ -306,6 +314,8 @@ test('відповідь по пам\'яті: ціни, роки, пробіги
   assert.deepEqual(ids(await chat.send('А який найновіший?')), [102]);
   llm.script(say('Нічого не знайдено.'), call(['search_cars', { price_to: 13899 }]), say('Дешевших немає.'));
   assert.equal((await chat.send('Дай дешевше')).body.filters.price_to, 13899);
+  llm.script(say('В оголошеннях місто не вказано.'), call(['get_car', { position: 1 }]), say('Перший продається у Львові.'));
+  assert.deepEqual(ids(await chat.send('У якому місті перший?')), [102]);
   llm.script(say('Ваш бюджет до $13 899, а яка марка?')); // фільтри й слова користувача повторювати можна
   assert.match((await chat.send('Який у мене бюджет?')).body.message.text, /^Ваш бюджет/);
 });

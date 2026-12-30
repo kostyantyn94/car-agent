@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergeFilters } from '../src/filters.js';
+import { cancelledByUser, mergeFilters } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -34,6 +34,21 @@ test('скасування фільтра', () => {
   // gpt-oss-20b разом зі скасуванням повторює старе значення
   assert.deepEqual(merge({ ...x5, fuel: 'diesel' }, { brand: 'BMW', fuel: 'diesel' }, ['fuel']), x5);
   assert.deepEqual(merge(x5, { brand: 'BMW' }, ['all']), { brand: 'bmw' }); // «почнімо заново, BMW»
+});
+
+test('пряме скасування словами користувача', () => {
+  const price = ['price_from', 'price_to'];
+  const year = ['year_from', 'year_to'];
+  for (const [text, keys] of [
+    ['Тепер ауді а6, пробіг до 200 тисяч, ціна будь-яка', price], ['Будь-яка ціна', price], ['бюджет не важливий', price],
+    ['Бюджет: необмежений', price], ['прибери обмеження по ціні', price], ['Без обмежень за ціною', price], ['цена любая', price],
+    ['рік випуску неважливий', year], ['будь-якого року', year], ['зніми фільтр за роком', year], ['скасуй рік', year],
+    ['пробіг без різниці', ['mileage_to']], ['Прибери пробіг', ['mileage_to']], ['Пальне не має значення', ['fuel']], ['будь-яке паливо', ['fuel']],
+    ['Марка не важлива, рік теж', ['brand']], ['будь-яка модель BMW', ['model']], ['ціна і рік будь-які', year],
+    // нічого не скасовано
+    ['до 20 тисяч', []], ['Ціна важлива', []], ['авто без пробігу по Україні', []], ['будь-який BMW до 20 тисяч', []], ['люблю модель X5', []],
+    ['не важливо що, аби ціна до 15 тисяч', []], ['будь-яка, рік від 2015', []], ['прибери дорогі, ціна до 15 тисяч', []],
+  ]) assert.deepEqual(cancelledByUser(text), keys, text);
 });
 
 test('нова межа скидає стару, якщо вони суперечать', () => {

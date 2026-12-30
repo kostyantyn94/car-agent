@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { FILTER_KEYS, mergeFilters } from './filters.js';
+import { cancelledByUser, FILTER_KEYS, mergeFilters } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, modelName, normalizePhone, splitName } from './normalize.js';
 import { emptyAdvice, mileage } from './render.js';
@@ -121,13 +121,15 @@ const mentions = (userText, brand) => Boolean(brand) && userText.split(/[^\p{L}\
 const handlers = {
   async search_cars({ clear_filters: clear = [], sort: newSort, show_more: showMore, ...args }, turn, cars) {
     const changes = { ...args, ...splitName(args) };
+    const cancelled = cancelledByUser(turn.userText); // що користувач скасував словами, те скасовано, хай там що передала модель
+    for (const key of cancelled) delete changes[key];
     // «А тепер A6» після BMW: LLM не передає марку або лишає попередню, хоча A6 є тільки в Audi.
     // Марку, яку користувач назвав сам, не чіпаємо.
     if (changes.model && !mentions(turn.userText, changes.brand)) {
       const brands = await cars.brandsOfModel(changes.model);
       if (brands.length === 1) [changes.brand] = brands;
     }
-    const { filters, notes } = mergeFilters(turn.filters, changes, clear);
+    const { filters, notes } = mergeFilters(turn.filters, changes, [...clear, ...cancelled]);
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову.
     // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.
     if (turn.list && Object.entries(turn.filters).some(([key, value]) => filters[key] !== value)) {
@@ -192,9 +194,9 @@ export async function runTool(name, rawArgs, turn, cars) {
     if (!Object.hasOwn(handlers, name)) {
       throw new ToolError('unknown_tool', `Інструмента ${name} немає. Доступні: ${Object.keys(handlers).join(', ')}.`);
     }
-    const { args, ignored } = parseArgs(name, rawArgs, turn);
+    const { args, unknown } = parseArgs(name, rawArgs);
     const result = await handlers[name](args, turn, cars);
-    return ignored.length ? { ...result, ignored } : result;
+    return unknown.length ? { ...result, unknown_parameters: unknown } : result;
   } catch (err) {
     if (err instanceof ToolError) return { error: { code: err.code, message: err.message } };
     throw err; // збій бази чи помилка в коді — це вже не провина моделі
@@ -204,9 +206,9 @@ export async function runTool(name, rawArgs, turn, cars) {
 // Слабкі моделі заповнюють усі поля: null, "", 0, false і [] означають у них «не вказано»
 // (Number() перетворює кожне з них на 0). Те саме з "any" і "null". Фільтр це не скасовує: для цього є clear_filters.
 const PLACEHOLDER = /^(any|all|none|null|undefined|n\/a|-|будь-як\p{L}*|люб\p{L}+)$/iu;
-const isCancelAttempt = (v) => v === null || (typeof v === 'string' && PLACEHOLDER.test(v.trim()));
+const isGiven = (v) => Number(v) !== 0 && !(typeof v === 'string' && PLACEHOLDER.test(v.trim()));
 
-function parseArgs(name, rawArgs, turn) {
+function parseArgs(name, rawArgs) {
   let input;
   try {
     input = parseJson(rawArgs || '{}');
@@ -216,19 +218,12 @@ function parseArgs(name, rawArgs, turn) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw new ToolError('invalid_arguments', 'Аргументи мають бути об\'єктом.');
   }
-  const given = Object.fromEntries(Object.entries(input).filter(([, v]) => Number(v) !== 0 && !isCancelAttempt(v)));
+  const given = Object.fromEntries(Object.entries(input).filter(([, v]) => isGiven(v)));
   const parsed = schemas[name].safeParse(given);
   if (!parsed.success) {
     const details = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new ToolError('invalid_arguments', `${details}. Стан пошуку не змінено.`);
   }
-
-  const ignored = [];
-  for (const [key, value] of Object.entries(input)) {
-    if (!Object.hasOwn(schemas[name].shape, key)) ignored.push(`${key}: такого параметра немає`);
-    else if (isCancelAttempt(value) && turn.filters[key] && !parsed.data.clear_filters?.includes(key)) {
-      ignored.push(`${key}: фільтр діє далі; щоб скасувати, передай clear_filters`);
-    }
-  }
-  return { args: parsed.data, ignored };
+  // Модель має знати, що, наприклад, міста серед фільтрів немає.
+  return { args: parsed.data, unknown: Object.keys(given).filter((key) => !Object.hasOwn(schemas[name].shape, key)) };
 }
