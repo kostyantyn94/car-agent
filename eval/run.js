@@ -46,9 +46,9 @@ function check(expect, { res, steps, requests, shown }) {
   }
 
   if (expect.filters) same('filters', res.body.filters, expect.filters);
-  if (expect.cars) {
-    same('cars', res.body.cars.map((car) => car.id), typeof expect.cars === 'function' ? expect.cars(shown) : expect.cars);
-  }
+  const cars = res.body.cars.map((car) => car.id);
+  if (expect.cars) same('cars', cars, typeof expect.cars === 'function' ? expect.cars(shown) : expect.cars);
+  if (expect.carsAnyOrder) same('cars', cars.toSorted(), expect.carsAnyOrder);
   if (expect.requests !== undefined) same('кількість заявок', requests.length, expect.requests);
   const { text } = res.body.message;
   if (expect.text && !expect.text.test(text)) problems.push(`у тексті немає ${expect.text}: ${text}`);
