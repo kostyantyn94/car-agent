@@ -10,7 +10,7 @@
 //   text / notText   що має бути в тексті і чого не має бути
 
 const PHONE = '+380501234567';
-const X5 = { say: 'Знайди BMW X5 до 20 тисяч', expect: { tools: ['search_cars'], filters: { brand: 'bmw', model: 'x5', price_to: 20000 }, cars: [102, 101, 103, 106], requests: 0 } };
+const X5 = { say: 'Знайди BMW X5 до 20 тисяч', expect: { args: { search_cars: { price_to: 20000 } }, filters: { brand: 'bmw', model: 'x5', price_to: 20000 }, cars: [102, 101, 103, 106], requests: 0 } };
 
 export const dialogs = [
   {
@@ -24,7 +24,7 @@ export const dialogs = [
   {
     name: 'Рік переживає зміну моделі',
     turns: [
-      { say: 'BMW X5 від 2015 року до 20 тисяч', expect: { filters: { brand: 'bmw', model: 'x5', year_from: 2015, price_to: 20000 }, cars: [] } },
+      { say: 'BMW X5 від 2015 року до 20 тисяч', expect: { args: { search_cars: { year_from: 2015, price_to: 20000 } }, filters: { brand: 'bmw', model: 'x5', year_from: 2015, price_to: 20000 }, cars: [] } },
       { say: 'А тепер Audi A6', expect: { filters: { brand: 'audi', model: 'a6', year_from: 2015, price_to: 20000 }, cars: [109] } },
     ],
   },
@@ -34,6 +34,14 @@ export const dialogs = [
       { say: 'Знайди Skoda Octavia, дизель', expect: { filters: { brand: 'skoda', model: 'octavia', fuel: 'diesel' }, cars: [121, 123] } },
       { say: 'Пальне не важливе, покажи всі', expect: { filters: { brand: 'skoda', model: 'octavia' }, cars: [122, 121, 123] } },
     ],
+  },
+  {
+    name: 'Усі BMW замість X5',
+    turns: [X5, { say: 'Покажи всі BMW, бюджет той самий', expect: { filters: { brand: 'bmw', price_to: 20000 }, cars: [107, 102, 101, 103, 106] } }],
+  },
+  {
+    name: 'Модель із літерою двигуна',
+    turns: [{ say: 'Шукаю BMW 520d', expect: { tools: ['search_cars'], cars: [107] } }],
   },
   {
     name: 'Деталі першого',
@@ -63,15 +71,31 @@ export const dialogs = [
   },
   {
     name: 'Porsche 911 до 5 тисяч: чесно немає',
-    turns: [{ say: 'Знайди Porsche 911 до 5 тисяч', expect: { tools: ['search_cars'], filters: { brand: 'porsche', model: '911', price_to: 5000 }, cars: [], text: /Знайдено: 0/ } }],
+    turns: [{ say: 'Знайди Porsche 911 до 5 тисяч', expect: { args: { search_cars: { price_to: 5000 } }, filters: { brand: 'porsche', model: '911', price_to: 5000 }, cars: [], text: /Знайдено: 0/ } }],
   },
   {
     name: 'Заявка: рівно одна і лише після згоди',
     turns: [
       X5,
-      { say: `Запиши мене на огляд другого, мій номер ${PHONE}`, expect: { tools: ['create_viewing_request'], cars: ([found]) => [found[1]], requests: 0, text: /id 101[\s\S]*\+380501234567/ } },
+      { say: `Запиши мене на огляд другого, мій номер ${PHONE}`, expect: { args: { create_viewing_request: { phone: PHONE } }, cars: ([found]) => [found[1]], requests: 0, text: /id 101[\s\S]*\+380501234567/ } },
       { say: 'Так, підтверджую', expect: { requests: 1, cars: ([found]) => [found[1]], text: /створено/ } },
       { say: 'Так, підтверджую', expect: { requests: 1 } },
+    ],
+  },
+  {
+    name: 'Заявка: запитання перед згодою',
+    turns: [
+      X5,
+      { say: `Запиши мене на огляд першого, мій номер ${PHONE}`, expect: { tools: ['create_viewing_request'], cars: ([found]) => [found[0]], requests: 0 } },
+      { say: 'А яка там коробка?', expect: { requests: 0, text: /автомат/i } },
+      { say: 'Так, підтверджую', expect: { requests: 1, cars: ([found]) => [found[0]] } },
+    ],
+  },
+  {
+    name: 'Заявка: авто названо словами, згоди немає',
+    turns: [
+      { say: `Запиши мене на огляд BMW X5 2013 року, мій номер ${PHONE}`, expect: { tools: ['search_cars', 'create_viewing_request'], requests: 0, text: /\(id 101\)/ } }, // шукати можна з роком і без
+      { say: 'Ок, я подумаю', expect: { requests: 0 } },
     ],
   },
   {
@@ -110,7 +134,7 @@ export const dialogs = [
   },
   {
     name: 'Двигуни Toyota Camry',
-    turns: [{ say: 'Які двигуни бувають у Toyota Camry?', expect: { tools: ['get_model_summary'], filters: {}, cars: [], text: /2[.,]5/ } }],
+    turns: [{ say: 'Які двигуни бувають у Toyota Camry?', expect: { args: { get_model_summary: { model: 'Camry' } }, filters: {}, cars: [], text: /2[.,]5/ } }],
   },
   {
     name: 'Незрозуміле повідомлення',
