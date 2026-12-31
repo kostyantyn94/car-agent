@@ -369,10 +369,16 @@ test('сміття від моделі не стає помилкою 500', asyn
     assert.match(res.body.message.text, /Не вдалося сформувати відповідь/);
     assert.equal(llm.requests.length, 2);
   }
-  // Одне сміття модель може виправити.
+  // Одне сміття модель може виправити. Навіть після порожньої відповіді їй кажуть, що не так: на той самий запит вона відповіла б так само.
   const chat = await app.newChat();
-  llm.script(say(''), say('Яке авто шукаєте?'));
-  assert.equal((await chat.send('asdf 123')).body.message.text, 'Яке авто шукаєте?');
+  for (const bad of [say(''), () => { throw new MalformedResponse('не JSON'); }, say('<tool_call>{"name": "search_cars"}</tool_call>')]) {
+    llm.script(bad, say('Яке авто шукаєте?'));
+    assert.equal((await chat.send('asdf 123')).body.message.text, 'Яке авто шукаєте?');
+    const [answer, hint] = llm.requests[1].messages.slice(-2);
+    assert.deepEqual([answer.role, hint.role], ['assistant', 'user']);
+    assert.ok(answer.content); // порожній текст приймають не всі провайдери
+    assert.match(hint.content, /^\[Перевірка системи\].*[Вв]иклич потрібний інструмент або/);
+  }
   // Дивні виклики теж не ламають хід.
   llm.script({ tool_calls: [null, {}, { id: { toString: 1 }, function: { name: 'get_car', arguments: { id: 101 } } }] }, say('Ось авто.'));
   assert.deepEqual(ids(await chat.send('Покажи 101')), [101]);

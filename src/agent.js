@@ -61,9 +61,8 @@ export async function runAgent({ llm, cars, trace, turn, history, maxSteps, dead
     await trace.guard(problem.code, { text: reply.text, message: problem.message });
     badAnswers += 1;
     fallback = problem.fallback;
-    if (reply.text) {
-      messages.push({ role: 'assistant', content: reply.text }, { role: 'user', content: `[Перевірка системи] ${problem.message}` });
-    }
+    // Порожню відповідь теж показуємо моделі: на незмінений запит вона відповіла б так само. Порожній content приймають не всі сервіси.
+    messages.push({ role: 'assistant', content: reply.text || '(порожня відповідь)' }, { role: 'user', content: `[Перевірка системи] ${problem.message}` });
   }
 
   // Модель не впоралася. Віддаємо те, що вже зібрали інструменти, або чесне пояснення.
