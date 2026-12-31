@@ -71,6 +71,8 @@ export function createApp({ pool, lockPool, llm, config }) {
 
   router.get('/conversations/:id/messages', async (ctx) => {
     const { id } = await getConversation(pool, ctx.params.id);
+    // Після обриву клієнт перечитує діалог. Тепер він бачить і відповіді, які до нього не дійшли, тож «перший» — уже з них.
+    await pool.query('UPDATE turns SET delivered = true WHERE conversation_id = $1 AND NOT delivered', [id]);
     const { rows } = await pool.query('SELECT id, role, text FROM messages WHERE conversation_id = $1 ORDER BY seq', [id]);
     ctx.body = { messages: rows };
   });

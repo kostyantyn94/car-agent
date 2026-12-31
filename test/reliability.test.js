@@ -71,6 +71,12 @@ test('«перший» — з видачі, яку користувач бачи
     assert.deepEqual([ids(res), res.body.filters.model], [[102], 'a6']); // авто з екрана, а умови ті, що назвав користувач
   }
 
+  // Після обриву клієнт перечитав діалог: нова видача вже на екрані.
+  const restored = await chatWithX5();
+  await sendAndLeave(restored, llm, 'А тепер Audi A6');
+  while ((await restored.messages()).length < 4) await sleep(20);
+  assert.deepEqual(ids(await restored.send('Покажи детальніше перший')), [109]);
+
   // Обидва повідомлення надіслано разом: на екрані досі стара видача.
   const both = await chatWithX5();
   const [audi, shown] = await Promise.all([both.send('А тепер Audi A6'), both.send('Покажи детальніше перший')]);
