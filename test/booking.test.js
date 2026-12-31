@@ -276,6 +276,11 @@ test('авто, яке відповідь називає без інструме
   assert.deepEqual(ids(res), [101]);
   llm.script(say('Марка, модель чи бюджет?'));
   assert.deepEqual(ids(await booked.send('Хочу ще одне')), []);
+  await db.pool.query(`UPDATE cars SET status = 'sold' WHERE id = 101`);
+  llm.script(call(['get_car', { id: 101 }]), say('На жаль, BMW X5 (id 101) уже продано.'));
+  const gone = await booked.send('А те авто, на яке я записаний, ще є?');
+  await db.pool.query(`UPDATE cars SET status = 'active' WHERE id = 101`);
+  assert.deepEqual([ids(gone), gone.body.message.text], [[], 'На жаль, BMW X5 (id 101) уже продано.']);
 });
 
 test('пошук і заявка в одному повідомленні: користувач бачить видачу, на яку далі посилатиметься', async () => {

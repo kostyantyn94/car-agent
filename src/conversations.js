@@ -87,7 +87,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       [id, historyMessages],
     ),
     pool.query(
-      `SELECT c.id, c.brand, c.model, c.year, c.price_usd, r.phone FROM viewing_requests r JOIN cars c ON c.id = r.car_id
+      `SELECT c.id, c.brand, c.model, c.year, c.price_usd, c.status, r.phone FROM viewing_requests r JOIN cars c ON c.id = r.car_id
        WHERE r.conversation_id = $1 ORDER BY r.created_at`,
       [id],
     ),
