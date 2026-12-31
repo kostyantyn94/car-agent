@@ -95,11 +95,14 @@ export function modelName(input) {
 // Ключ для порівняння: дефіс і пробіл рівнозначні.
 export const modelKey = (input) => modelName(input).replace(/[-\s]+/g, ' ').trim();
 
-// Чи названо авто в тексті: за моделлю («х5», «х-5», «520d»), а якщо її немає, то за маркою («БМВ»).
+// Чи названо авто в тексті: за моделлю («х5», «х-5», «х 5», «520d»), а якщо її немає, то за маркою («БМВ»).
 export function mentions(text, { brand, model }) {
   const key = modelKey(model ?? '');
   const words = text.split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
-  if (key) return words.some((word) => [key.replaceAll(' ', ''), key.split(' ')[0]].includes(modelKey(word).replaceAll(' ', '')));
+  if (key) {
+    const names = [...words, ...words.slice(1).map((word, i) => words[i] + word)].map((name) => modelKey(name).replaceAll(' ', ''));
+    return names.includes(key.replaceAll(' ', '')) || names.includes(key.split(' ')[0]);
+  }
   return Boolean(brand) && words.some((word) => brandKey(word) === brandKey(brand));
 }
 

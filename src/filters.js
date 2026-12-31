@@ -30,11 +30,11 @@ export const cancelledByUser = (text) => CANCELLED.filter(({ pattern }) => patte
 
 // Фільтри змінює користувач, а не модель. Вона інколи бере бюджет з показаного списку, скасовує його разом зі зміною марки
 // або повертається до авто, про яке вже не йдеться. Тому нову межу приймаємо, лише якщо користувач назвав це число або говорить
-// саме про неї («дешевше», «не старше 10 років»), а скасування — лише якщо він говорить про цю умову або про фільтри загалом.
+// саме про неї («дешевше», «не старше 10 років»). А якщо він назвав авто, то й скасування — лише разом зі згадкою про умови.
 const LIMITS = ['year_from', 'year_to', 'price_from', 'price_to', 'mileage_to'];
 const CONDITIONS = [...LIMITS, 'fuel'];
 const LIMIT_WORDS = [
-  [/(?<!\p{L}|сам\p{L}+ )(?:бюджет|цін|цен(?!т)|грош|деньг|гр(?:н|ив)|забагат|допла[тч]|(?:на|до)кин|(?:по|не|за)?(?:дешев|дорог|дорож(?:ч|е(?!й))))/iu, ['price_from', 'price_to']],
+  [/(?<!\p{L}|сам\p{L}+ )(?:бюджет|цін|цен(?!т)|вартіст|стоимост|грош|деньг|гр(?:н|ив)|забагат|допла[тч]|(?:на|до)кин|(?:по|не|за)?(?:дешев|дорог|дорож(?:ч|е(?!й))))/iu, ['price_from', 'price_to']],
   [/(?<!\p{L})(?:р[іо]к|год(?!и[нт])|л[іе]т(?!\p{L})|вік(?!н)|возраст|(?:по|не)?(?:нов|стар|св[іе]ж|моло[дж]))/iu, ['year_from', 'year_to']],
   [/(?<!\p{L})(?:пробіг|пробег|к[іи]лометраж|накат|намот)/iu, ['mileage_to']],
   [/(?<!\p{L})(?:пальн|палив|топлив|дизел|бензин|г[іи]брид|[еэ]лектр)/iu, ['fuel']],
@@ -44,7 +44,8 @@ const ADJUST = /(?<!\p{L})(?:збільш|зменш|підн|підвищ|зн�
 
 function limitWords(text) {
   const named = LIMIT_WORDS.filter(([words]) => words.test(text)).flatMap(([, keys]) => keys);
-  return !named.length && ADJUST.test(text) ? CONDITIONS : named; // «розшир пошук», «трохи більше»: яку саме умову, вирішує модель
+  // «Розшир пошук», «трохи більше, але дизель»: яку саме межу змінити, вирішує модель.
+  return ADJUST.test(text) && !named.some((key) => LIMITS.includes(key)) ? CONDITIONS : named;
 }
 
 // Які межі може означати число в повідомленні. Рік — лише рік, а «до 15» — будь-яку. Телефон, назва авто («Porsche 911»)
@@ -52,12 +53,12 @@ function limitWords(text) {
 function limitsByNumber(text, models) {
   const inNames = models.flatMap((model) => numbersIn(model ?? ''));
   const numbers = (text.replace(PHONE_LIKE, ' ').match(/(?<![\p{L}\d.,-])\d{2,}/gu) ?? []).map(Number).filter((number) => !inNames.includes(number));
-  if (AMOUNT.test(text) || numbers.some((number) => number < 1950 || number > 2100)) return LIMITS;
+  if (AMOUNT.test(text) || numbers.some((number) => number < 1950 || number > 2100 || number === 2000)) return LIMITS; // «додам ще 2000» — гроші
   return numbers.length ? ['year_from', 'year_to'] : [];
 }
 
 const START_OVER = new RegExp(`(?<!\\p{L})(?:${[
-  'заново|спочатку|сначала|з нуля|с нуля|забудь|прибер|убер|скасу|зніми|скин|скид|сброс|очист',
+  'заново|спочатку|з початку|сначала|з нуля|с нуля|забудь|приб[ер]|уб(?:ер|р)|скасу|відмін(?!н)|отмен|зніми|знят|скин|скид|сброс|очист',
   'без (?:обмежен|огранич|фільтр|фильтр|умов)|нов\\p{L}+ (?:пошук|поиск)|[ву]с[іе] (?:авто|машин|вар[іи]ант|оголошен|объявлен)',
 ].join('|')})`, 'iu');
 
@@ -70,13 +71,15 @@ export function notAsked(changes, clear, current, { userText, userTexts, questio
   const texts = userTexts.toSpliced(-1, 0, question);
   const isNamed = (value) => texts.some((text) => namesNumber(text, value)); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
   const changed = LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !canChange.includes(key) && !isNamed(changes[key]));
-  // Марку й модель вона скасовує вільно («що ще є до 15 тисяч?»), решту умов — ні.
-  const cancelled = START_OVER.test(userText) ? [] : CONDITIONS.filter((key) => clear.includes(key) && current[key] && !discussed.includes(key));
-  const isOldCar = !namesCar && !GOES_BACK.test(userText) && isLeftBehind(changes, current, texts);
+  // «А тепер Audi A6» решти умов не скасовує. Якщо ж авто не названо («можеш прибрати обмеження?»), скасуванню довіряємо.
+  const startsOver = START_OVER.test(userText);
+  const cancelled = !namesCar || startsOver ? [] : CONDITIONS.filter((key) => clear.includes(key) && current[key] && !discussed.includes(key));
+  const isOldCar = !namesCar && !startsOver && !GOES_BACK.test(userText) && isLeftBehind(changes, current, texts);
   return [...new Set([...changed, ...cancelled, ...(isOldCar ? ['brand', 'model'] : [])])];
 }
 
-const GOES_BACK = /(?<!\p{L})(?:(?:по)?верн|назад|попередн|предыдущ)/iu; // «дорого, поверни попередні»
+// «Дорого, поверни попередні», «покажи їх знову», «перший список».
+const GOES_BACK = /(?<!\p{L})(?:(?:по)?вер[нт]|возвра|назад|обратно|попередн|предыдущ|повтор|знов|снова|(?:ще|еще|ещё) раз|пер[шв]\p{L}+ (?:пошук|поиск|спис))/iu;
 
 // BMW X5 → «А тепер Audi A6» → «У яких містах вони продаються?»: про X5 говорили раніше, ніж про A6, а зараз не згадали.
 function isLeftBehind({ brand, model }, current, userTexts) {
