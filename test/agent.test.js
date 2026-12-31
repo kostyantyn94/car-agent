@@ -68,6 +68,9 @@ test('бюджет і марку змінює користувач, а не мо
   const res = await chat.send('А тепер Audi A6');
   assert.deepEqual([res.body.filters, ids(res).length], [{ brand: 'audi', model: 'a6', price_to: 20000 }, 4]);
   assert.doesNotMatch(llm.requests[0].messages[0].content, /«Дешевше» = /); // звідти модель це число і взяла
+  llm.script(say('Audi A6 за $12 300.'));
+  await chat.send('Який самий дешевий?');
+  assert.doesNotMatch(llm.requests[0].messages[0].content, /«Дешевше» = /); // найдешевший із цих, а не дешевше за них
   const { output } = (await chat.steps()).filter((s) => s.type === 'tool').at(-1);
   assert.deepEqual(output.notes, ['price_to не застосовано: користувач цього не просив']);
 
