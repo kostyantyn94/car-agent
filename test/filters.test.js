@@ -52,7 +52,8 @@ test('межу, про яку йдеться, модель може визнач
   assert.deepEqual(ignored('Audi A6 2013 року, до 14', { ...all, brand: 'Audi', model: 'A6' }), []);
 
   // Суму назвали раніше.
-  for (const earlier of ['Авто до 13 899 доларів', 'Маю 13.899$', 'до 13,899к']) assert.deepEqual(ignored('Audi A6', { price_to: 13899 }, { earlier }), [], earlier);
+  for (const earlier of ['Авто до 13 899 доларів', 'Авто до 13\u00a0899 доларів', 'Маю 13.899$', 'до 13,899к']) assert.deepEqual(ignored('Audi A6', { price_to: 13899 }, { earlier }), [], earlier);
+  assert.deepEqual(ignored('Audi A6', { price_to: 16100 }, { earlier: 'Авто до 16,1 тисяч' }), []); // 16.1 * 1000 = 16100.000000000002
 });
 
 test('умову, про яку не йшлося, модель не скасовує', () => {

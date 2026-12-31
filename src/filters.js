@@ -7,7 +7,7 @@ const RANGES = [['year_from', 'year_to'], ['price_from', 'price_to']];
 
 // Пряме скасування словами: «ціна будь-яка», «бюджет не важливий», «прибери обмеження по пробігу».
 // Модель інколи передає замість нього price_to: 0, а код не може знати, це скасування чи просто заповнене поле.
-// Решту формулювань («покажи всі BMW») розуміє модель і передає clear_filters.
+// Решту формулювань («почнімо заново», «можна й старіші») розуміє модель і передає clear_filters.
 const FILTER_WORDS = [
   ['марк', ['brand']],
   ['модел', ['model']],
@@ -88,10 +88,10 @@ function isLeftBehind({ brand, model }, current, userTexts) {
 
 // «20 000», «20 тисяч», «20к», «15,5 тис.» → 20000, 20, 20, 15.5.
 const numbersIn = (text) =>
-  [text, text.replace(/(\d)[\s\u00a0.,](?=\d{3}(?!\d))/g, '$1')]
+  [text, text.replace(/(\d)[\s.,](?=\d{3}(?!\d))/g, '$1')]
     .flatMap((variant) => variant.match(/\d+(?:[.,]\d+)?/g) ?? [])
     .map((number) => Number(number.replace(',', '.')));
-export const namesNumber = (text, value) => numbersIn(text).some((number) => number === value || number * 1000 === value);
+export const namesNumber = (text, value) => numbersIn(text).some((number) => number === value || Math.round(number * 1000) === value);
 
 // Об'єднує збережені фільтри зі змінами від моделі. Модель передає лише те, що змінилося:
 //  - відсутнє поле лишається як було (рік і бюджет переживають зміну марки);
@@ -117,11 +117,11 @@ export function mergeFilters(current, changes, clear = []) {
   for (const [from, to] of RANGES) {
     if (patch[from] > patch[to]) throw new ToolError('invalid_arguments', `${from} більше за ${to}`);
     // Нова межа суперечить старій протилежній: перемагає те, що користувач сказав останнім.
-    if (patch[to] && !patch[from] && next[from] > patch[to]) {
+    if (!patch[from] && next[from] > patch[to]) {
       notes.push(`${from}=${next[from]} скинуто, бо суперечить новому ${to}`);
       delete next[from];
     }
-    if (patch[from] && !patch[to] && next[to] < patch[from]) {
+    if (!patch[to] && next[to] < patch[from]) {
       notes.push(`${to}=${next[to]} скинуто, бо суперечить новому ${from}`);
       delete next[to];
     }
