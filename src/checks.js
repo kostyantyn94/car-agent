@@ -74,7 +74,9 @@ function claimWithoutTool(text, checkCars) {
 }
 
 const ASKS_TO_CONFIRM = /підтвердіть|підтверди(?!\p{L})|підтверджуєте|(?<!після )ваш\p{L}* підтвердження/iu;
-const PROMISES_CALL = /зв['’ʼ]?яж(?!і)|зателефону(?:є|ю)|(?:по|пере)дзвон(?:ить|ять|имо)|дзвінка|на дзвінок/iu; // «зв'яжіться з продавцем» — порада, а не обіцянка
+// «Продавець зателефонує», «система підтвердить». Але не «зв'яжіться з продавцем» і не «час дзвінка невідомий».
+const PROMISES = /зв['’ʼ]?яж(?!і)|зателефону(?:є|ю)|(?:по|пере)дзвон(?:ить|ять|имо)|дзвінка|на дзвінок|систем\p{L}* (?:\p{L}+ )?(?:підтверд|повідом)/iu;
+const UNKNOWN = /немає|невідом|не (?:зна|мож|маю|вказан)/iu;
 const ABOUT_BOOKING = /заяв[кц]|огляд|осмотр|запит|запис(?!а)|номер|(?<!\p{L})(ви|вас|вы)(?!\p{L})/iu;
 // «створено», «оформив», «записані», «створюю». Але не «створити», «оформлю», «оформлення»: це ще не звіт про зроблене.
 const DONE =
@@ -91,7 +93,7 @@ export function claimsBooking(text, { pending, requests, userPhones }) {
     return at >= 0 && ABOUT_BOOKING.test(sentence) && !NOT_YET.test(sentence.slice(0, at));
   };
   // Доки заявку не створено, «заявку скасовано» — правда: без згоди її й не буде.
-  return sentences(text).some((s) => ASKS_TO_CONFIRM.test(s) || PROMISES_CALL.test(s) || reports(s, DONE) || (requests.length > 0 && reports(s, CHANGED)));
+  return sentences(text).some((s) => ASKS_TO_CONFIRM.test(s) || (PROMISES.test(s) && !UNKNOWN.test(s)) || reports(s, DONE) || (requests.length > 0 && reports(s, CHANGED)));
 }
 
 // Числа, які можна звірити з даними: «$17 900», «17,9 тис.», «214 000 км», «3.0 л», «258 к.с.», «2013».
