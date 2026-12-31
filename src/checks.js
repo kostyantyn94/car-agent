@@ -56,7 +56,7 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
 
 // Крапка в «2013 р. з пробігом» речення не закінчує.
 export const sentences = (text) => text.split(/(?<=[.!?…])\s+(?=[^\p{Ll}\d])|\n/u);
-const isQuestion = (sentence) => sentence.trim().endsWith('?');
+export const isQuestion = (sentence) => sentence.trim().endsWith('?');
 export const questionsIn = (text) => sentences(text).filter(isQuestion).join(' ');
 // Запитання й прохання — не факти про авто: «Пошукати до $25 000?», «Щоб записати вас на BMW X5, потрібен телефон», «Наприклад: Audi A6 до $15 000».
 // Але «пробіг 90 000 км, уточніть у продавця» — факт, тому дивимося лише на початок речення.
@@ -118,7 +118,7 @@ function numbers(text) {
 const isRounded = (value, exact) =>
   Math.abs(exact - value) <= exact * 0.03 && [1000, 5000, 10_000].some((step) => value === Math.round(exact / step) * step);
 
-// Числа, яких немає ні в джерелах, ні серед різниць між показаними авто.
+// Числа, яких немає ні в джерелах, ні серед різниць між авто, які відкрила або знайшла модель.
 export function unknownNumbers(text, sources, cars = []) {
   const known = sources.flatMap(numbers).map((n) => ({ value: n.value, unit: n.unit === 'year' ? 'year' : 'any' }));
   for (const a of cars) {

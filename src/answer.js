@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { sentences, unknownNumbers } from './checks.js';
+import { isQuestion, sentences, unknownNumbers } from './checks.js';
 import { namesPosition, positionOf, wordsIn } from './normalize.js';
 import { bookingText, carLine, comparison, describeSearch, summaryLine } from './render.js';
 
@@ -22,15 +22,16 @@ export function composeAnswer({ userText, list, details: opened, summaries, book
   }
 
   const facts = [...listFacts, ...(details.length ? [detailFacts(details)] : []), ...(summaries.length ? [summaryFacts(summaries)] : [])];
+  const ownWords = details.length > 1 ? withoutComparisons(modelText) : modelText;
   // Зайві авто прибрали: у тексті моделі могло бути й про них.
-  const comment = details.length < opened.length ? '' : commentFor(modelText, { shown, facts, isOnlyList: facts.length === listFacts.length });
+  const comment = details.length < opened.length ? '' : commentFor(ownWords, { shown, facts, isOnlyList: facts.length === listFacts.length });
   const text = [comment, ...facts].filter(Boolean).join('\n\n');
   // «Щоб записати вас на BMW X5 (id 102), напишіть телефон»: відповідь про це авто, хоча інструментів не було.
   const isNamed = (car) => new RegExp(`id\\W{0,2}${car.id}(?!\\d)`, 'i').test(text);
   const named = facts.length ? [] : [...lastCars, ...requests.map((request) => request.car)].filter(isNamed);
   return {
     text,
-    contextText: [comment || facts.join('\n\n'), shown?.advice].filter(Boolean).join(' '),
+    contextText: [comment || comparison(details) || facts.join('\n\n'), shown?.advice].filter(Boolean).join(' '),
     cars: unique([...listCars, ...details, ...named]),
   };
 }
@@ -92,9 +93,13 @@ function withoutLists(text) {
 // «найдешевший за $12 700» модель каже про 5 показаних авто, хоча знайдено 31. Числа з умов пошуку (filters) лишаємо.
 function withoutCars(text, filters) {
   const hasCarFacts = (sentence) => filters && unknownNumbers(sentence, [JSON.stringify(filters)]).length > 0;
-  return tidy(
-    withoutLists(text).split('\n').map((line) => sentences(line).filter((sentence) => !namesPosition(sentence) && !hasCarFacts(sentence)).join(' ')),
-  );
+  return withoutSentences(withoutLists(text), (sentence) => namesPosition(sentence) || hasCarFacts(sentence));
 }
 
+// Порівнює лише код. Модель і з готовим порівнянням перед очима інколи каже навпаки: «2013 дешевший за 2011», хоча $17 900 і $13 900.
+const COMPARES = /дешев|дорож|новіш|стар(?:іш|ш)|(?:мен|біль)ш|нижч|вищ|^\P{L}*(?:висновок|порівняння)\P{L}*$/iu;
+const withoutComparisons = (text) => withoutSentences(withoutLists(text), (sentence) => COMPARES.test(sentence) && !isQuestion(sentence));
+
+const withoutSentences = (text, isExtra) =>
+  tidy(text.split('\n').map((line) => sentences(line).filter((sentence) => !isExtra(sentence)).join(' ')));
 const tidy = (lines) => lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
