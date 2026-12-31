@@ -124,6 +124,14 @@ test('згода не діє, якщо користувач ще не бачив
   assert.deepEqual(await other.requests(), []);
 });
 
+test('телефон поруч з іншим числом: не просимо його вдруге', async () => {
+  for (const text of ['Запиши мене на авто 108 0501234567', 'Запиши мене на 108, +380 50 123 45 67 2013 рік']) {
+    const chat = await app.newChat();
+    llm.script(book({ car_id: 108, phone: PHONE }));
+    assert.match((await chat.send(text)).body.message.text, /^Перевірте заявку.*\n.*id 108\)\nТелефон: \+380501234567/, text);
+  }
+});
+
 test('поганий або вигаданий телефон', async () => {
   const chat = await app.newChat();
   llm.script(book({ car_id: 101, phone: '12345' }), say('Вкажіть, будь ласка, повний номер.'));

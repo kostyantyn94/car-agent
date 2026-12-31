@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { claimedMileage, REMOVED, sanitizeDescription, toCarRow } from '../src/listing.js';
-import { brandKey, displayModel, modelKey, modelName, normalizePhone, splitName } from '../src/normalize.js';
+import { brandKey, displayModel, modelKey, modelName, normalizePhone, PHONE_LIKE, splitName } from '../src/normalize.js';
 
 const raw = JSON.parse(await readFile(new URL('../data/cars.json', import.meta.url), 'utf8'));
 const rows = new Map(raw.map(toCarRow).map((row) => [row.id, row]));
@@ -83,5 +83,24 @@ test('телефон: приймаємо відомі формати, решту
   assert.equal(normalizePhone('+48 123 456 789'), '+48123456789');
   for (const input of ['12345', '+38050123456', '+3805012345678', 'мій номер', '', null, '050123456a']) {
     assert.equal(normalizePhone(input), null, String(input));
+  }
+});
+
+test('телефон у повідомленні: сусіднє число до нього не приклеюється', () => {
+  const phonesIn = (text) => (text.match(PHONE_LIKE) ?? []).map(normalizePhone);
+  const spellings = [
+    '0501234567', '050 123 45 67', '050-123-45-67', '(050) 123-45-67', '050.123.45.67', '0 50 123 45 67', '+0501234567',
+    '380501234567', '380 50 123 45 67', '38 050 1234567', '+380501234567', '+380 50 123 45 67', '+38 (050) 123-45-67', '+38(050)1234567',
+  ];
+  for (const phone of spellings) {
+    for (const around of ['P', 'Запиши на авто 108 P', 'BMW X5 2013 P', 'Mazda 6 P', 'до 20 000 P', '108,P', 'тел.P', 'P 2013 року', 'P 2 варіант', 'P, 108', '108\nP\n2013']) {
+      const text = around.replace('P', phone);
+      assert.deepEqual(phonesIn(text), ['+380501234567'], text);
+    }
+  }
+  assert.deepEqual(phonesIn('0501234567 0671112233'), ['+380501234567', '+380671112233']);
+  assert.deepEqual(phonesIn('авто 108, +48 501 234 567'), ['+48501234567']); // іноземний — лише з плюсом
+  for (const text of ['BMW X5 2013, $17 900, 214 000 км', 'до 20 000 2013 150 000', '05012345678', '050 123 45 678', '1050123456', 'id 101 102 103 104']) {
+    assert.deepEqual(phonesIn(text).filter(Boolean), [], text);
   }
 });

@@ -113,7 +113,10 @@ export const displayModel = (name) =>
 export const modelLabel = (raw) =>
   /[а-яіїєґ]/i.test(raw) || raw === raw.toLowerCase() ? displayModel(modelName(raw)) : raw;
 
-export const PHONE_LIKE = /\+?\d[\d\s().-]{7,}\d/g;
+// Телефон у тексті. В українському номері рахуємо цифри точно, тому сусіднє число до нього не приклеюється:
+// «авто 108 0501234567», «0501234567 2013 року». Після 0 йде не 0: «20 000 2013 150» — не телефон. Іноземний — лише з плюсом.
+const GAP = '[\\s().-]*';
+export const PHONE_LIKE = new RegExp(`(?<!\\d)\\+?(?:38${GAP})?0${GAP}[1-9](?:${GAP}\\d){8}(?!\\d)|\\+[1-9](?:${GAP}\\d){9,14}(?!\\d)`, 'g');
 
 export function normalizePhone(input) {
   const raw = String(input ?? '').trim();
