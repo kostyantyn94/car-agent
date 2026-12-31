@@ -167,6 +167,9 @@ test('повторне підтвердження і повторне проха
   llm.script(book({ car_id: 101, phone: PHONE }));
   assert.match((await chat.send('Так, підтверджую')).body.message.text, /^Така заявка вже є/);
   assert.equal((await chat.requests()).length, 1);
+  // Те саме авто, але інший телефон — це вже інша заявка: про неї питаємо окремо.
+  llm.script(book({ car_id: 101, phone: '+380671112233' }));
+  assert.match((await chat.send('Запиши туди ж дружину, 067 111 22 33')).body.message.text, /^Перевірте заявку[\s\S]*\+380671112233/);
 });
 
 test('двічі надіслане прохання не стає згодою', async () => {

@@ -63,10 +63,13 @@ test('«перший» — з видачі, яку користувач бачи
     return chat;
   };
 
-  const lost = await chatWithX5();
-  await assert.rejects(lost.send('А тепер Audi A6', { signal: AbortSignal.timeout(50) }));
-  const res = await lost.send('Покажи детальніше перший');
-  assert.deepEqual([ids(res), res.body.filters.model], [[102], 'a6']); // авто з екрана, а умови ті, що назвав користувач
+  for (const pause of [0, 400]) { // наступне повідомлення до і після того, як втрачена відповідь збереглася
+    const lost = await chatWithX5();
+    await assert.rejects(lost.send('А тепер Audi A6', { signal: AbortSignal.timeout(50) }));
+    await sleep(pause);
+    const res = await lost.send('Покажи детальніше перший');
+    assert.deepEqual([ids(res), res.body.filters.model], [[102], 'a6']); // авто з екрана, а умови ті, що назвав користувач
+  }
 
   // Обидва повідомлення надіслано разом: на екрані досі стара видача.
   const both = await chatWithX5();

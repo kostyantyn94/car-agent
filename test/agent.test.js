@@ -319,6 +319,8 @@ test('«покажи ще» гортає видачу в тому самому �
   assert.deepEqual(ids(await chat.send('ще, але електро')), [137, 138]); // умови змінилися: перша сторінка
   llm.script(call(['search_cars', { show_more: true }]), say('Це все.'));
   assert.match((await chat.send('покажи ще')).body.message.text, /Більше авто за цими умовами немає/);
+  llm.script(call(['search_cars', { clear_filters: ['all'], brand: 'BMW' }]), say('Ось BMW.')); // разом з умовами скидається й порядок
+  assert.match((await chat.send('Почнімо заново: BMW')).body.message.text, /Умови пошуку: BMW; спершу новіші/);
 });
 
 test('модель повторює виклик «покажи ще»: сторінки не пропускаємо', async () => {
