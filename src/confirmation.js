@@ -44,7 +44,7 @@ export function isConfirmation(text, { car, phone, justAsked }) {
 
   const model = modelKey(car.model);
   const ofCar = new Set([car.brand_key, ...car.brand_key.split('-'), model, ...model.split(' '), String(car.year), String(car.id)]);
-  const isOfCar = (w = '') => ofCar.has(brandKey(w)) || ofCar.has(modelKey(w));
+  const isOfCar = (w) => ofCar.has(brandKey(w)) || ofCar.has(modelKey(w));
   // Одна цифра — частина назви лише після її початку: «Tesla Model 3», «CX-5». А «давай 3» — це третє авто.
   const isOfName = (w, i) => isOfCar(w) && (!/^\d$/.test(w) || isOfCar(words[i - 1]));
   const isExpected = (w, i) => EXPLICIT.test(w) || SHORT.test(w) || FILLER.test(w) || isOfName(w, i);

@@ -115,13 +115,16 @@ test('згода не діє, якщо користувач ще не бачив
   await Promise.all([chat.send('Краще третій'), chat.send('Так, підтверджую')]);
   assert.ok((await chat.requests()).every((r) => r.car_id === 101));
 
-  // Запитання не дійшло: клієнт розірвав з'єднання.
-  const other = await app.newChat();
-  llm.script(async () => { await sleep(150); return book({ car_id: 101, phone: PHONE }); });
-  await sendAndLeave(other, llm, `Запиши на 101, ${PHONE}`);
-  llm.script(book({ car_id: 101, phone: PHONE }));
-  assert.match((await other.send('Так, підтверджую')).body.message.text, /^Перевірте заявку/);
-  assert.deepEqual(await other.requests(), []);
+  // Запитання не дійшло: клієнт розірвав з'єднання. Згоду пише до і після того, як запитання збереглося.
+  for (const isStored of [false, true]) {
+    const other = await app.newChat();
+    llm.script(async () => { await sleep(150); return book({ car_id: 101, phone: PHONE }); });
+    await sendAndLeave(other, llm, `Запиши на 101, ${PHONE}`);
+    while (isStored && !(await db.pool.query('SELECT 1 FROM turns WHERE conversation_id = $1', [other.id])).rowCount) await sleep(10);
+    llm.script(book({ car_id: 101, phone: PHONE }));
+    assert.match((await other.send('Так, підтверджую')).body.message.text, /^Перевірте заявку/);
+    assert.deepEqual(await other.requests(), []);
+  }
 });
 
 test('телефон поруч з іншим числом: не просимо його вдруге', async () => {
@@ -248,6 +251,8 @@ test('авто, яке відповідь називає без інструме
   await chat.send('Знайди BMW X5 до 20 тисяч');
   llm.script(forever(say('Щоб записати вас на огляд BMW X5 (id 102), напишіть номер телефону.')));
   assert.deepEqual(ids(await chat.send('Запиши мене на огляд першого')), [102]);
+  llm.script(forever(say('Записати вас на ID: 103?')));
+  assert.deepEqual(ids(await chat.send('А третій?')), [103]);
 
   // «Нього» — авто не з видачі, а те, про яке щойно йшлося. Продане в cars не потрапляє.
   llm.script(call(['get_car', { id: 108 }]), say('Ось воно.'));

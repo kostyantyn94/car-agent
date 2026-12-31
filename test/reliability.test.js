@@ -21,6 +21,10 @@ const slow = (ms, reply) => async () => {
   return reply;
 };
 const texts = async (chat) => (await chat.messages()).map((m) => m.text);
+// Відповідь збережено, хоча клієнт її не дочекався. Через API не питаємо: прочитаний діалог означав би, що її побачили.
+const stored = async ({ id }) => {
+  while (!(await db.pool.query('SELECT 1 FROM turns WHERE conversation_id = $1', [id])).rowCount) await sleep(10);
+};
 
 test('та сама копія, поки перша обробляється: одна відповідь на обидві', async () => {
   const chat = await app.newChat();
@@ -93,6 +97,15 @@ test('клієнт скасував зайву копію: наступне та
   assert.equal((await first).body.message.text, 'Раз.'); // відповідь на першу копію дійшла
   llm.script(say('Два.'));
   assert.equal((await chat.send('покажи ще')).body.message.text, 'Два.');
+
+  // Скасовано обидві копії: відповіді ніхто не бачив, тому третя отримує її ж.
+  const lost = await app.newChat();
+  llm.script(slow(150, say('Три.')));
+  await sendAndLeave(lost, llm, 'покажи ще');
+  await assert.rejects(lost.send('покажи ще', { signal: AbortSignal.timeout(50) }));
+  await stored(lost);
+  await sleep(50); // друга копія дочекалася замка
+  assert.equal((await lost.send('покажи ще')).body.message.text, 'Три.');
 });
 
 test('однакове повідомлення після отриманої відповіді не губиться', async () => {
@@ -161,12 +174,23 @@ test('попереднє повідомлення обробляється на�
 
 test('один діалог не займає всю чергу: зайві його повідомлення отримують 409', async () => {
   const [busy, other] = [await app.newChat(), await app.newChat()];
-  llm.script(forever(slow(200, say('Гаразд.'))));
-  const all = Array.from({ length: 8 }, (_, i) => busy.send(`Повідомлення ${i}`));
-  await sleep(50);
+  // Перше повідомлення обробляємо, доки зайвим не відмовили, а сусідньому діалогу не відповіли. Від швидкості машини тест не залежить.
+  const free = Promise.withResolvers();
+  llm.script(forever(async ({ messages }) => {
+    if (messages.at(-1).content !== 'Привіт') await free.promise;
+    return say('Гаразд.');
+  }));
+  const statuses = [];
+  const refused = Promise.withResolvers();
+  const all = Array.from({ length: 8 }, async (_, i) => {
+    statuses.push((await busy.send(`Повідомлення ${i}`)).status);
+    if (statuses.length === 3) refused.resolve();
+  });
+  await refused.promise;
   assert.equal((await other.send('Привіт')).status, 200);
-  const statuses = (await Promise.all(all)).map((r) => r.status);
-  assert.deepEqual([statuses.filter((s) => s === 200).length, statuses.filter((s) => s === 409).length], [5, 3]);
+  free.resolve();
+  await Promise.all(all);
+  assert.deepEqual(statuses, [409, 409, 409, 200, 200, 200, 200, 200]);
   assert.equal((await busy.send('Агов')).status, 200); // черга звільнилася
 });
 

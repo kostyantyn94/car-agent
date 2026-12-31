@@ -50,6 +50,7 @@ test('цифра з назви моделі — не згода: «давай 3�
   const tesla = { car: { id: 138, brand_key: 'tesla', model: 'Model 3', year: 2020 } };
   assert.equal(confirmed('давай 3', tesla), false);
   assert.equal(confirmed('Підтверджую 3', tesla), false);
+  assert.equal(confirmed('3, так', tesla), false);
   assert.equal(confirmed('Так, тесла 2020', tesla), true);
   // Повна назва — це дані самої заявки.
   assert.equal(confirmed('Так, підтверджую запис на Tesla Model 3', tesla), true);

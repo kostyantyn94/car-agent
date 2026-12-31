@@ -53,6 +53,8 @@ test('межу, про яку йдеться, модель може визнач
 
   // Суму назвали раніше.
   for (const earlier of ['Авто до 13 899 доларів', 'Авто до 13\u00a0899 доларів', 'Маю 13.899$', 'до 13,899к']) assert.deepEqual(ignored('Audi A6', { price_to: 13899 }, { earlier }), [], earlier);
+  const now = { brand: 'bmw', model: '520', price_to: 20000 };
+  assert.deepEqual(notAsked({ price_to: 13899 }, [], now, { userText: 'А де ці 520?', userTexts: ['А де ці 520?'] }), ['price_to']); // число з назви нинішнього авто
   assert.deepEqual(ignored('Audi A6', { price_to: 16100 }, { earlier: 'Авто до 16,1 тисяч' }), []); // 16.1 * 1000 = 16100.000000000002
 });
 
@@ -67,6 +69,7 @@ test('умову, про яку не йшлося, модель не скасо�
   for (const text of ['А тепер Audi A6', 'Давай тепер Audi A6', 'Audi A6 за тих самих умов', 'Порівняй перший з найдешевшою Audi A6']) {
     assert.deepEqual(kept(text, audi), ['year_from', 'price_to', 'mileage_to', 'fuel'], text);
   }
+  assert.deepEqual(kept('А тепер Audi A6', { changes: { ...audi.changes, price_to: 13899 }, clear: ['price_from', 'price_to'] }), ['price_to']); // price_from і не було
   assert.deepEqual(kept('Audi A6 до 15 тисяч', audi), ['year_from', 'price_to', 'mileage_to', 'fuel']); // нову суму модель передасть у price_to
   assert.deepEqual(kept('А тепер Audi A6', { changes: { ...audi.changes, price_to: 20000 }, clear: [] }), []); // повторила діючий бюджет: це не зміна
   assert.deepEqual(kept('Ок, покажи Audi A6', { ...audi, clear: ['price_to'], question: 'Прибрати обмеження за ціною?' }), ['price_to']); // відповідає не на запитання
@@ -80,12 +83,12 @@ test('умову, про яку не йшлося, модель не скасо�
   for (const text of ['Можеш прибрати обмеження?', 'Тоді прибрати останню умову', 'Вартість не важлива', 'Давай з початку', 'Покажи всі', 'Отмени все условия', 'Так']) {
     assert.deepEqual(kept(text, { clear: ['price_to'] }), [], text);
   }
-  for (const text of ['Прибрати все й показати Audi A6', 'Відміни умови, цікавить Audi A6', 'Можешь убрать всё? Audi A6', 'Audi A6, вартість не важлива']) {
-    assert.deepEqual(kept(text, { ...audi, clear: ['price_to'] }), [], text);
-  }
   for (const [text, clear, refused] of [
     ['А тепер Audi A6, прибери обмеження по пробігу', ['price_to', 'mileage_to'], ['price_to']], ['Почнімо заново: Audi A6, бюджет не важливий', all, []],
   ]) assert.deepEqual(kept(text, { ...audi, clear }), refused, text);
+  for (const text of ['Прибрати все й показати Audi A6', 'Відміни умови, цікавить Audi A6', 'Можешь убрать всё? Audi A6', 'Audi A6, вартість не важлива']) {
+    assert.deepEqual(kept(text, { ...audi, clear: ['price_to'] }), [], text);
+  }
 });
 
 test('«так» і «можна» читаємо разом із запитанням агента', () => {
@@ -182,6 +185,9 @@ test('нова межа скидає стару, якщо вони супере�
   assert.match(notes[0], /price_from=10000 скинуто/);
   assert.deepEqual(merge({ year_to: 2014 }, { year_from: 2018 }), { year_from: 2018 });
   assert.throws(() => merge({}, { price_from: 9000, price_to: 5000 }), /price_from більше за price_to/);
+  for (const [current, changes] of [[{ price_from: 15000 }, { price_from: 5000, price_to: 9000 }], [{ price_to: 5000 }, { price_from: 9000, price_to: 15000 }]]) {
+    assert.deepEqual(mergeFilters(current, changes), { filters: changes, notes: [] }); // названо обидві межі: стару не скинуто, а замінено
+  }
 });
 
 test('вихідний стан не змінюється', () => {
