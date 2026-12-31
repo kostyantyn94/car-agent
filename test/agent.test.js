@@ -88,6 +88,10 @@ test('«він» і «вони»: модель бачить, про які ав�
   const other = await chatWithResults();
   llm.script(call(['search_cars', { brand: 'Audi', model: 'A6', sort: 'cheapest' }]), call(['get_car', { id: 102 }], ['get_car', { id: 110 }]), say('Ось обидва.'));
   assert.deepEqual(ids(await other.send('Порівняй перший з найдешевшою Audi A6')), [110, 108, 109, 111, 102]);
+  // Розмова перейшла на інше: порівняні авто — вже не «вони».
+  llm.script(call(['get_model_summary', { brand: 'Toyota', model: 'Camry' }]), say('Ось які двигуни є.'));
+  await chat.send('Які двигуни бувають у Toyota Camry?');
+  assert.equal(await discussed(chat, 'А скільки вони коштують?'), undefined);
   assert.equal(await discussed(other, 'У яких містах вони?'), both);
   assert.equal(llm.requests[0].messages.at(-2).content, 'Ось обидва. Показано докладно: BMW X5 (F15), 2014 і Audi A6, 2012.'); // «перший» тепер інший
   llm.script(call(['search_cars', X5]), call(['create_viewing_request', { car_id: 101, phone: '+380501234567' }]));

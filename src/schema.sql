@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS turns (
   idempotency_key text,
   response        jsonb NOT NULL,
   last_search     jsonb,                     -- видача з цієї відповіді: {ids, filters, sort, page}; NULL — її не було
-  discussed       integer[],                 -- id авто, про які ця відповідь: далі на них вкажуть «він» і «вони»; NULL — авто не було
+  discussed       integer[],                 -- id авто, про які ця відповідь: далі на них вкажуть «він» і «вони»; NULL — не про авто
   delivered       boolean NOT NULL DEFAULT true, -- false: клієнт розірвав з'єднання до відповіді
   created_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (conversation_id, idempotency_key)

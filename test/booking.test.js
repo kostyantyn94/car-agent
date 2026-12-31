@@ -249,6 +249,17 @@ test('авто, яке відповідь називає без інструме
   llm.script(forever(say('Щоб записати вас на огляд BMW X5 (id 102), напишіть номер телефону.')));
   assert.deepEqual(ids(await chat.send('Запиши мене на огляд першого')), [102]);
 
+  // «Нього» — авто не з видачі, а те, про яке щойно йшлося. Продане в cars не потрапляє.
+  llm.script(call(['get_car', { id: 108 }]), say('Ось воно.'));
+  await chat.send('Покажи авто 108');
+  llm.script(forever(say('Щоб записати вас на огляд Audi A6 (id 108), напишіть номер телефону.')));
+  assert.deepEqual(ids(await chat.send('Запиши мене на нього')), [108]);
+  await db.pool.query(`UPDATE cars SET status = 'sold' WHERE id = 108`);
+  llm.script(call(['get_car', { id: 108 }]), say('На жаль, Audi A6 (id 108) уже продано.'));
+  const sold = await chat.send('Розкажи про нього');
+  await db.pool.query(`UPDATE cars SET status = 'active' WHERE id = 108`);
+  assert.deepEqual([ids(sold), sold.body.message.text], [[], 'На жаль, Audi A6 (id 108) уже продано.']);
+
   // Про створену заявку модель знає зі стану діалогу. Це дані з бази, а не вигадка.
   const { chat: booked } = await chatWithPending();
   await booked.send('Так, підтверджую');

@@ -158,13 +158,11 @@ async function commitTurn(pool, { id, messageId, text, key, turn, answer, delive
     filters: turn.filters,
   };
 
-  const discussed = answer.discussed.map((car) => car.id);
-
   await transaction(pool, async (db) => {
     const { rows } = await db.query(
       `INSERT INTO turns (conversation_id, user_text, idempotency_key, response, last_search, discussed, delivered)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [id, text, key, response, searchToRemember(turn), discussed.length ? discussed : null, delivered],
+      [id, text, key, response, searchToRemember(turn), answer.discussed?.map((car) => car.id), delivered],
     );
     await db.query(
       `INSERT INTO messages (id, conversation_id, role, text, context_text)
