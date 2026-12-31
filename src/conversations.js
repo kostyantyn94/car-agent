@@ -31,7 +31,7 @@ export function createMessageHandler({ pool, lockPool, cars, llm, config }) {
     return withLock(id, async () => {
       const repeated = await findRepeated(pool, { id, text, key, seenTurnId });
       if (repeated) {
-        if (!clientGone()) await pool.query('UPDATE turns SET delivered = true WHERE id = $1', [repeated.id]);
+        if (!clientGone()) await pool.query('UPDATE turns SET delivered = true, seen = true WHERE id = $1', [repeated.id]);
         return { response: repeated.response, repeated: true };
       }
 
@@ -97,7 +97,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
   ]);
 
   // Згода діє, лише якщо користувач бачив запитання: воно з'явилося до цього повідомлення й дійшло до нього.
-  const wasAsked = pending && pending.turnId <= seenTurnId && pending.delivered;
+  const wasAsked = pending && pending.turnId <= seenTurnId && pending.seen;
   const userTexts = [...userMessages.rows.map((m) => m.text), text];
   const lastAnswer = history.rows.find((m) => m.role === 'assistant');
   return {
@@ -126,7 +126,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
 // На що вказують «перший» і «він». Рахуємо лише те, що користувач бачив: відповідь з'явилася до цього повідомлення й дійшла до нього.
 async function loadSeen(pool, { id, seenTurnId }) {
   const last = (column) =>
-    `(SELECT ${column} FROM turns WHERE conversation_id = $1 AND id <= $2 AND delivered AND ${column} IS NOT NULL ORDER BY id DESC LIMIT 1)`;
+    `(SELECT ${column} FROM turns WHERE conversation_id = $1 AND id <= $2 AND seen AND ${column} IS NOT NULL ORDER BY id DESC LIMIT 1)`;
   const { rows } = await pool.query(`SELECT ${last('last_search')} AS "lastSearch", ${last('discussed')} AS discussed`, [id, seenTurnId]);
   return rows[0];
 }
@@ -135,10 +135,10 @@ async function loadPending(pool, cars, { id, pending }) {
   if (!pending) return null;
   const [car] = await cars.getMany([pending.car_id]);
   const { rows } = await pool.query(
-    'SELECT delivered, id = (SELECT max(id) FROM turns WHERE conversation_id = $1) AS is_last FROM turns WHERE id = $2',
+    'SELECT seen, id = (SELECT max(id) FROM turns WHERE conversation_id = $1) AS is_last FROM turns WHERE id = $2',
     [id, pending.turn_id],
   );
-  return { car, phone: pending.phone, turnId: pending.turn_id, delivered: rows[0].delivered, justAsked: rows[0].is_last };
+  return { car, phone: pending.phone, turnId: pending.turn_id, seen: rows[0].seen, justAsked: rows[0].is_last };
 }
 
 // Заявка, про яку спитали раніше, чекає далі, лише якщо користувач щось уточнив про те саме авто.
@@ -160,8 +160,8 @@ async function commitTurn(pool, { id, messageId, text, key, turn, answer, delive
 
   await transaction(pool, async (db) => {
     const { rows } = await db.query(
-      `INSERT INTO turns (conversation_id, user_text, idempotency_key, response, last_search, discussed, delivered)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO turns (conversation_id, user_text, idempotency_key, response, last_search, discussed, delivered, seen)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7) RETURNING id`,
       [id, text, key, response, searchToRemember(turn), answer.discussed?.map((car) => car.id), delivered],
     );
     await db.query(

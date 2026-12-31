@@ -36,11 +36,13 @@ test('та сама копія, поки перша обробляється: о
 });
 
 test('клієнт розірвав з\'єднання й повторив: отримує готову відповідь, модель вдруге не викликаємо', async () => {
-  for (const pause of [0, 400]) { // повтор до і після того, як перша обробка закінчилася
+  // Повтор до і після того, як перша обробка закінчилася. Перед повтором клієнт міг і перечитати діалог.
+  for (const [isStored, isRead] of [[false, false], [true, false], [true, true]]) {
     const chat = await app.newChat();
     llm.script(slow(200, say('Яке авто шукаєте?')));
     await sendAndLeave(chat, llm, 'Привіт');
-    await sleep(pause);
+    if (isStored) await stored(chat);
+    if (isRead) assert.equal((await chat.messages()).length, 2);
     const retry = await chat.send('Привіт');
     assert.equal(retry.body.message.text, 'Яке авто шукаєте?');
     assert.equal(retry.headers.get('idempotent-replay'), 'true');

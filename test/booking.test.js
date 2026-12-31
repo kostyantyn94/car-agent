@@ -116,14 +116,16 @@ test('згода не діє, якщо користувач ще не бачив
   assert.ok((await chat.requests()).every((r) => r.car_id === 101));
 
   // Запитання не дійшло: клієнт розірвав з'єднання. Згоду пише до і після того, як запитання збереглося.
-  for (const isStored of [false, true]) {
+  // А якщо він перечитав діалог, то запитання бачив, і згода діє.
+  for (const [isStored, isRead] of [[false, false], [true, false], [true, true]]) {
     const other = await app.newChat();
     llm.script(async () => { await sleep(150); return book({ car_id: 101, phone: PHONE }); });
     await sendAndLeave(other, llm, `Запиши на 101, ${PHONE}`);
     while (isStored && !(await db.pool.query('SELECT 1 FROM turns WHERE conversation_id = $1', [other.id])).rowCount) await sleep(10);
     llm.script(book({ car_id: 101, phone: PHONE }));
-    assert.match((await other.send('Так, підтверджую')).body.message.text, /^Перевірте заявку/);
-    assert.deepEqual(await other.requests(), []);
+    if (isRead) await other.messages();
+    assert.match((await other.send('Так, підтверджую')).body.message.text, isRead ? /^Заявку на огляд створено/ : /^Перевірте заявку/);
+    assert.equal((await other.requests()).length, isRead ? 1 : 0);
   }
 });
 
