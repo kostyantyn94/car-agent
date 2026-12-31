@@ -107,7 +107,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       filters: conversation.filters,
       lastSearch,
       lastCars: await cars.getMany(lastSearch?.ids ?? []),
-      discussed, // авто з останньої відповіді, у якій вони були: на них вказують «він» і «вони»
+      discussed: await cars.getMany(discussed ?? []),
       pending,
       confirmed: Boolean(wasAsked) && isConfirmation(text, pending),
       requests: requests.rows.map(({ phone, ...car }) => ({ car, phone })),
@@ -123,15 +123,12 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
   };
 }
 
-// «Перший» і «він» рахуємо від того, що користувач бачив: відповідь з'явилася до цього повідомлення й дійшла до нього.
+// На що вказують «перший» і «він». Рахуємо лише те, що користувач бачив: відповідь з'явилася до цього повідомлення й дійшла до нього.
 async function loadSeen(pool, { id, seenTurnId }) {
-  const last = (value, condition) =>
-    `(SELECT ${value} FROM turns WHERE conversation_id = $1 AND id <= $2 AND delivered AND ${condition} ORDER BY id DESC LIMIT 1)`;
-  const { rows } = await pool.query(
-    `SELECT ${last('last_search', 'last_search IS NOT NULL')} AS last_search, ${last("response->'cars'", "response->'cars' <> '[]'")} AS cars`,
-    [id, seenTurnId],
-  );
-  return { lastSearch: rows[0].last_search, discussed: rows[0].cars ?? [] };
+  const last = (column) =>
+    `(SELECT ${column} FROM turns WHERE conversation_id = $1 AND id <= $2 AND delivered AND ${column} IS NOT NULL ORDER BY id DESC LIMIT 1)`;
+  const { rows } = await pool.query(`SELECT ${last('last_search')} AS "lastSearch", ${last('discussed')} AS discussed`, [id, seenTurnId]);
+  return rows[0];
 }
 
 async function loadPending(pool, cars, { id, pending }) {
@@ -161,11 +158,13 @@ async function commitTurn(pool, { id, messageId, text, key, turn, answer, delive
     filters: turn.filters,
   };
 
+  const discussed = answer.discussed.map((car) => car.id);
+
   await transaction(pool, async (db) => {
     const { rows } = await db.query(
-      `INSERT INTO turns (conversation_id, user_text, idempotency_key, response, last_search, delivered)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [id, text, key, response, searchToRemember(turn), delivered],
+      `INSERT INTO turns (conversation_id, user_text, idempotency_key, response, last_search, discussed, delivered)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [id, text, key, response, searchToRemember(turn), discussed.length ? discussed : null, delivered],
     );
     await db.query(
       `INSERT INTO messages (id, conversation_id, role, text, context_text)

@@ -57,13 +57,13 @@ test('порівняння рахує код, переліки моделі до
 Дані з оголошення:
 • BMW X5 (F15), 2014`)); // дешевший третій, а не перший, як каже модель
 
-  // Від слів моделі нічого не лишилося. В історію йде порівняння коду, а не тексти продавців.
+  // Від слів моделі нічого не лишилося. В історії видно, про які авто була відповідь, але текстів продавців там немає.
   llm.script(call(['get_car', { position: 1 }], ['get_car', { position: 3 }]), say('Перший має більший пробіг, але новіший.'));
   assert.match((await chat.send('Порівняй їх ще раз')).body.message.text, /^Найдешевше: BMW X5, 2012/);
   llm.script(call(['get_car', { id: 108 }], ['get_car', { id: 110 }]), say('Ось обидва.'));
   const unknown = (await chat.send('Порівняй 108 і 110')).body.message.text; // у 110 пробігу немає: переможця за пробігом теж немає
   assert.match(unknown, /\n\nНайдешевше: Audi A6, 2012 \(\$12 300\)\. Найновіше: Audi A6, 2013\.\n\n/);
-  assert.match(llm.requests[0].messages.at(-2).content, /^Найдешевше: BMW X5, 2012 \(\$15 400\)\. Найновіше: [^\n]*$/);
+  assert.equal(llm.requests[0].messages.at(-2).content, 'Показано докладно: BMW X5 (F15), 2014 і BMW X5, 2012.');
 
   llm.script(call(['get_car', { id: 131 }], ['get_car', { id: 132 }]), say('Ось обидва.'));
   const doubtful = (await chat.send('Порівняй 131 і 132')).body.message.text; // 132: 62 000 км у полі, 162 000 км в описі
@@ -83,6 +83,16 @@ test('«він» і «вони»: модель бачить, про які ав�
   await chat.send('Порівняй перший з Audi 110');
   const both = 'id=102 BMW X5 (F15), 2014; id=110 Audi A6, 2012';
   assert.deepEqual([await discussed(chat, 'У яких містах вони?'), await discussed(chat, 'Ви ще тут?')], [both, both]); // репліка без авто нічого не змінює
+
+  // Пошук — лише крок до відповіді. «Вони» — дві порівняні машини, «він» — авто із заявки, а не вся видача, яку показали поруч.
+  const other = await chatWithResults();
+  llm.script(call(['search_cars', { brand: 'Audi', model: 'A6', sort: 'cheapest' }]), call(['get_car', { id: 102 }], ['get_car', { id: 110 }]), say('Ось обидва.'));
+  assert.deepEqual(ids(await other.send('Порівняй перший з найдешевшою Audi A6')), [110, 108, 109, 111, 102]);
+  assert.equal(await discussed(other, 'У яких містах вони?'), both);
+  assert.equal(llm.requests[0].messages.at(-2).content, 'Ось обидва. Показано докладно: BMW X5 (F15), 2014 і Audi A6, 2012.'); // «перший» тепер інший
+  llm.script(call(['search_cars', X5]), call(['create_viewing_request', { car_id: 101, phone: '+380501234567' }]));
+  assert.equal(ids(await other.send('Запиши мене на BMW X5 2013, +380501234567')).length, 4);
+  assert.equal(await discussed(other, 'А де він?'), 'id=101 BMW X5, 2013');
 });
 
 test('бюджет і марку змінює користувач, а не модель', async () => {
@@ -549,6 +559,7 @@ test('загальне запитання про модель не змінює 
   assert.deepEqual(output.variants.map((v) => [v.fuel, v.engine_l, v.listings]), [['petrol', 2.5, 3], ['hybrid', 2.5, 1]]);
   llm.script(call(['get_model_summary', { brand: 'Шкода', model: 'Fabia' }]), say('Fabia немає, є Octavia і Superb.')); // модель бачить, що марка є
   await chat.send('А що скажеш про Шкоду?');
+  assert.match(llm.requests[0].messages.at(-2).content, /^Що є в наших оголошеннях:\n• Toyota Camry/); // своїх слів у моделі не лишилося, в історії факти
   assert.match((await chat.steps()).at(-2).error, /^no_listings: Моделі Fabia серед оголошень Skoda немає\. Є: Octavia, Superb/);
 });
 
