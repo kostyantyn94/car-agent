@@ -97,6 +97,15 @@ test('користувач змінив авто, а модель відпові
   assert.deepEqual(await chat.requests(), []);
 });
 
+test('після запитання про інше авто «підтверджую» стару заявку не створює', async () => {
+  const { chat } = await chatWithPending();
+  llm.script(call(['get_car', { position: 3 }]), say('Ось дані.'));
+  await chat.send('А який пробіг у третього?');
+  llm.script(book({ position: 3, phone: PHONE }));
+  assert.match((await chat.send('Так, підтверджую')).body.message.text, /^Перевірте.*\n.*id 103/);
+  assert.deepEqual(await chat.requests(), []);
+});
+
 test('після запитання про те саме авто діє «підтверджую», але не просте «так»', async () => {
   for (const [text, count] of [['Так, підтверджую', 1], ['Так', 0]]) {
     const { chat } = await chatWithPending();

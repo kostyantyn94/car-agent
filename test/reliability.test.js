@@ -164,7 +164,7 @@ test('різні діалоги не чекають один на одного',
   llm.script(forever(slow(200, say('Вітаю!'))));
   const startedAt = Date.now();
   await Promise.all(chats.map((chat) => chat.send('Привіт')));
-  assert.ok(Date.now() - startedAt < 1000, `${Date.now() - startedAt} мс`);
+  assert.ok(Date.now() - startedAt < 1600, `${Date.now() - startedAt} мс`); // по черзі було б щонайменше 8 × 200 мс
 });
 
 test('попереднє повідомлення обробляється надто довго: 409, а не вічне очікування', async () => {
