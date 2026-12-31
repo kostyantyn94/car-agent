@@ -60,15 +60,15 @@ const problemIn = (text, { userText, toolCalls = [] }) => {
   return findProblem(text, { turn, toolCalls, firstTry: false })?.code;
 };
 
-test('«BMW немає» без пошуку — здогад, а «немає інформації» — правда', () => {
+test('«немає BMW» без пошуку — здогад, а «немає інформації про BMW» — правда', () => {
   const problem = (text, toolCalls) => problemIn(text, { userText: 'Є BMW?', toolCalls });
-  for (const text of ['На жаль, BMW X5 у базі немає.', 'Немає BMW X5 до 20 тисяч у базі.', 'Porsche ми не маємо.', 'У нашій базі даних немає Audi.']) {
+  for (const text of ['Немає BMW X5 до 20 тисяч у базі.', 'У нашій базі даних немає Audi.', 'На жаль, немає жодного Porsche.', 'Немає оголошень про Mazda 6.']) {
     assert.equal(problem(text), 'unverified_facts', text);
     assert.equal(problem(text, [{ name: 'search_cars', result: { total: 0, cars: [] } }]), undefined, text); // а тут пошук був
   }
   for (const text of [
-    'У нас немає інформації про гарантію на BMW.', 'Даних про доставку BMW до Одеси немає.', 'У базі немає фільтра за містом, тому шукаю BMW лише за ціною.',
-    'Немає сьомого авто у списку.', 'Показати Audi, якщо BMW немає?', // номери модель бачить у стані, а запитання — не факт
+    'Немає за що, гарного огляду BMW X5!', 'У нас немає інформації про гарантію на BMW.', 'Фото BMW X5 у нашій базі немає.', 'У нашій системі немає функції скасування заявки на BMW X5.',
+    'Немає сьомого авто у списку.', 'Показати Audi, якщо немає BMW?', // номери модель бачить у стані, а запитання — не факт
   ]) assert.equal(problem(text), undefined, text);
 });
 
