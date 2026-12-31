@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { createApp } from '../src/app.js';
 import { config as defaults } from '../src/config.js';
@@ -78,6 +79,7 @@ export const call = (...calls) => ({
 export function fakeLlm() {
   const queue = [];
   const requests = [];
+  let called = Promise.withResolvers();
   return {
     model: 'fake',
     requests,
@@ -85,12 +87,18 @@ export function fakeLlm() {
       queue.length = 0;
       requests.length = 0;
       queue.push(...replies);
+      called = Promise.withResolvers();
+    },
+    // Модель викликали: повідомлення вже обробляється. Пауза на око цього не гарантує, на завантаженій машині воно могло ще не дійти.
+    get called() {
+      return called.promise;
     },
     get left() {
       return queue.length;
     },
     async chat(request) {
       requests.push({ messages: structuredClone(request.messages), toolChoice: request.toolChoice });
+      called.resolve();
       if (!queue.length) throw new Error('Сценарій моделі закінчився');
       const next = queue[0].forever ? queue[0].forever : queue.shift();
       const message = typeof next === 'function' ? await next(request) : next;
@@ -100,4 +108,13 @@ export function fakeLlm() {
   };
 }
 export const forever = (reply) => ({ forever: reply });
+
+// Клієнт надсилає повідомлення й розриває з'єднання, не дочекавшись відповіді.
+export async function sendAndLeave(chat, llm, text) {
+  const client = new AbortController();
+  const answer = chat.send(text, { signal: client.signal });
+  await llm.called;
+  client.abort();
+  await assert.rejects(answer);
+}
 export const ids = (response) => response.body.cars.map((car) => car.id);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { after, before, test } from 'node:test';
 import { ApiError } from '../src/errors.js';
-import { call, createTestDatabase, fakeLlm, forever, ids, say, startApp } from './helpers.js';
+import { call, createTestDatabase, fakeLlm, forever, ids, say, sendAndLeave, startApp } from './helpers.js';
 
 let db;
 let app;
@@ -35,7 +35,7 @@ test('клієнт розірвав з\'єднання й повторив: от
   for (const pause of [0, 400]) { // повтор до і після того, як перша обробка закінчилася
     const chat = await app.newChat();
     llm.script(slow(200, say('Яке авто шукаєте?')));
-    await assert.rejects(chat.send('Привіт', { signal: AbortSignal.timeout(80) }));
+    await sendAndLeave(chat, llm, 'Привіт');
     await sleep(pause);
     const retry = await chat.send('Привіт');
     assert.equal(retry.body.message.text, 'Яке авто шукаєте?');
@@ -65,7 +65,7 @@ test('«перший» — з видачі, яку користувач бачи
 
   for (const pause of [0, 400]) { // наступне повідомлення до і після того, як втрачена відповідь збереглася
     const lost = await chatWithX5();
-    await assert.rejects(lost.send('А тепер Audi A6', { signal: AbortSignal.timeout(50) }));
+    await sendAndLeave(lost, llm, 'А тепер Audi A6');
     await sleep(pause);
     const res = await lost.send('Покажи детальніше перший');
     assert.deepEqual([ids(res), res.body.filters.model], [[102], 'a6']); // авто з екрана, а умови ті, що назвав користувач
@@ -82,7 +82,7 @@ test('клієнт скасував зайву копію: наступне та
   const chat = await app.newChat();
   llm.script(slow(150, say('Раз.')));
   const first = chat.send('покажи ще');
-  await sleep(20);
+  await llm.called;
   await assert.rejects(chat.send('покажи ще', { signal: AbortSignal.timeout(50) }));
   assert.equal((await first).body.message.text, 'Раз.'); // відповідь на першу копію дійшла
   llm.script(say('Два.'));
@@ -147,7 +147,7 @@ test('попереднє повідомлення обробляється на�
   const chat = await app.newChat();
   llm.script(slow(2200, say('Нарешті.')));
   const first = chat.send('Привіт');
-  await sleep(100);
+  await llm.called;
   const second = await chat.send('Агов');
   assert.deepEqual([second.status, second.body.error.code], [409, 'conversation_busy']);
   assert.equal((await first).status, 200);

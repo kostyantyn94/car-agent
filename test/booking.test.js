@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ApiError } from '../src/errors.js';
 import { toCarRow } from '../src/listing.js';
-import { call, createTestDatabase, fakeLlm, forever, ids, say, startApp } from './helpers.js';
+import { call, createTestDatabase, fakeLlm, forever, ids, say, sendAndLeave, startApp } from './helpers.js';
 
 let db;
 let app;
@@ -118,7 +118,7 @@ test('згода не діє, якщо користувач ще не бачив
   // Запитання не дійшло: клієнт розірвав з'єднання.
   const other = await app.newChat();
   llm.script(async () => { await sleep(150); return book({ car_id: 101, phone: PHONE }); });
-  await assert.rejects(other.send(`Запиши на 101, ${PHONE}`, { signal: AbortSignal.timeout(50) }));
+  await sendAndLeave(other, llm, `Запиши на 101, ${PHONE}`);
   llm.script(book({ car_id: 101, phone: PHONE }));
   assert.match((await other.send('Так, підтверджую')).body.message.text, /^Перевірте заявку/);
   assert.deepEqual(await other.requests(), []);
