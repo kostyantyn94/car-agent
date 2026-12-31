@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { claimsBooking, unknownNumbers } from '../src/checks.js';
+import { claimsBooking, findProblem, unknownNumbers } from '../src/checks.js';
 
 const cars = [
   { price_usd: 17900, mileage_km: 214000 },
@@ -53,6 +53,19 @@ test('модель звітує про заявку або сама просит
   const created = { ...nothing, requests: [{ car: { id: 101 } }] };
   for (const text of ['Заявку скасовано.', 'Змінив номер телефону в заявці.', 'Огляд перенесено на суботу.', 'Вашу заявку видалено.', 'Добре, скасовую заявку.', 'Добре, замінив авто в заявці.']) assert.equal(claimsBooking(text, created), true, text);
   for (const text of ['Скасувати заявку я не можу.', 'Заявку не змінено.', 'Відмінно, гарного огляду!', 'Відмінна машина, приємного огляду!']) assert.equal(claimsBooking(text, created), false, text);
+});
+
+test('«BMW немає» без пошуку — здогад, а «немає інформації» — правда', () => {
+  const turn = { userText: 'Є BMW?', userPhones: [], filters: { price_to: 20000 }, requests: [], pending: null, lastCars: [], details: [], list: null };
+  const problem = (text, toolCalls = []) => findProblem(text, { turn, toolCalls, firstTry: false })?.code;
+  for (const text of ['На жаль, BMW X5 у базі немає.', 'Немає BMW X5 до 20 тисяч у базі.', 'Porsche ми не маємо.', 'У нашій базі даних немає Audi.']) {
+    assert.equal(problem(text), 'unverified_facts', text);
+    assert.equal(problem(text, [{ name: 'search_cars', result: { total: 0, cars: [] } }]), undefined, text); // а тут пошук був
+  }
+  for (const text of [
+    'У нас немає інформації про гарантію на BMW.', 'Даних про доставку BMW до Одеси немає.', 'У базі немає фільтра за містом, тому шукаю BMW лише за ціною.',
+    'Немає сьомого авто у списку.', 'Показати Audi, якщо BMW немає?', // номери модель бачить у стані, а запитання — не факт
+  ]) assert.equal(problem(text), undefined, text);
 });
 
 test('перевірка довгого тексту без пробілів не зупиняє сервіс', () => {

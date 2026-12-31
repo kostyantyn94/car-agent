@@ -9,6 +9,9 @@ const SEARCH_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)
 // «Місто не вказано»: так можна сказати лише про дані, які в оголошеннях справді бувають. «Графік роботи не вказано» — правда.
 const DENIAL = /не (?:вказан|зазначен)|відсутн|недоступн/i;
 const FIELD = /міст|розташ|пробіг|цін|пальн|двигун|короб/i;
+// «BMW X5 у базі немає». Але «немає інформації про гарантію на BMW» — правда.
+const ABSENT = /(?<!\p{L})(?:немає|не маємо)(?!\p{L})/iu;
+const NO_INFO = /інформац|(?<!баз\p{L} )даних|немає фільтр/iu;
 // Виклик відхилено ще до виконання. «Нічого не знайдено» після нього — неправда: пошуку не було.
 const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments|search_not_asked)$/;
 
@@ -63,13 +66,13 @@ export const questionsIn = (text) => sentences(text).filter(isQuestion).join(' '
 const REQUEST = /^\P{L}*(?:будь ласка,? )?(?:наприклад|щоб|напишіть|назвіть|вкажіть|уточніть|надайте|надішліть|залиште|спробуйте)(?!\p{L})/iu;
 const isRequest = (sentence) => isQuestion(sentence) || REQUEST.test(sentence);
 
-// Твердження про дані, хоча модель не викликала жодного інструмента: «нічого не знайдено», «місто не вказано»,
+// Твердження про дані, хоча модель не викликала жодного інструмента: «нічого не знайдено», «місто не вказано», «BMW немає»,
 // «другий продається у Львові». Про останнє перепитуємо лише раз: марку можна назвати й без фактів («можу показати BMW»).
 function claimWithoutTool(text, checkCars) {
-  const aboutCar = (s) => namesPosition(s) || s.split(/[^\p{L}-]+/u).some((word) => isKnownBrand(brandKey(word)));
-  return sentences(text).find(
-    (s) => SEARCH_CLAIM.test(s) || (DENIAL.test(s) && FIELD.test(s)) || (checkCars && !isRequest(s) && aboutCar(s)),
-  );
+  const namesBrand = (s) => s.split(/[^\p{L}-]+/u).some((word) => isKnownBrand(brandKey(word)));
+  const deniesCar = (s) => ABSENT.test(s) && !NO_INFO.test(s) && namesBrand(s);
+  const aboutCar = (s) => deniesCar(s) || (checkCars && (namesPosition(s) || namesBrand(s)));
+  return sentences(text).find((s) => SEARCH_CLAIM.test(s) || (DENIAL.test(s) && FIELD.test(s)) || (!isRequest(s) && aboutCar(s)));
 }
 
 const ASKS_TO_CONFIRM = /підтвердіть|підтверди(?!\p{L})|підтверджуєте|(?<!після )ваш\p{L}* підтвердження/iu;
