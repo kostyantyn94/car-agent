@@ -38,12 +38,13 @@ export async function initDatabase(pool) {
     // Якщо одночасно стартують два екземпляри, схему створює один, другий чекає.
     await db.query("SELECT pg_advisory_xact_lock(hashtext('car-agent-init'))");
     await db.query(schema);
+    // Файл — лише початкові дані, далі джерело правди — база: позначене в ній як продане таким і лишається.
     for (const row of cars.map(toCarRow)) {
       const columns = Object.keys(row);
       await db.query(
         `INSERT INTO cars (${columns.join(', ')})
          VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})
-         ON CONFLICT (id) DO UPDATE SET ${columns.slice(1).map((c) => `${c} = EXCLUDED.${c}`).join(', ')}`,
+         ON CONFLICT (id) DO NOTHING`,
         Object.values(row),
       );
     }

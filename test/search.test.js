@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createCarRepository } from '../src/cars.js';
+import { initDatabase } from '../src/db.js';
 import { emptyAdvice } from '../src/render.js';
 import { createTestDatabase } from './helpers.js';
 
@@ -78,9 +79,9 @@ test('марку можна визначити за моделлю', async () =>
   assert.deepEqual(await cars.brandsOfModel('911'), []);
 });
 
-test('повторне завантаження даних нічого не дублює', async () => {
-  const { initDatabase } = await import('../src/db.js');
+test('повторний старт нічого не дублює і не повертає продане авто', async () => {
+  await db.pool.query("UPDATE cars SET status = 'sold' WHERE id = 101");
   await Promise.all([initDatabase(db.pool), initDatabase(db.pool)]);
-  const { rows } = await db.pool.query('SELECT count(*)::int AS n FROM cars');
-  assert.equal(rows[0].n, 40);
+  const { rows } = await db.pool.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE status = 'sold')::int AS sold FROM cars");
+  assert.deepEqual(rows[0], { n: 40, sold: 3 });
 });
