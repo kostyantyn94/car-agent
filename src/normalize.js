@@ -114,16 +114,17 @@ export const modelLabel = (raw) =>
   /[а-яіїєґ]/i.test(raw) || raw === raw.toLowerCase() ? displayModel(modelName(raw)) : raw;
 
 // Телефон у тексті. В українському номері рахуємо цифри точно, тому сусіднє число до нього не приклеюється:
-// «авто 108 0501234567», «0501234567 2013 року». Після 0 йде не 0: «20 000 2013 150» — не телефон. Іноземний — лише з плюсом.
-const GAP = '[\\s().-]*';
-export const PHONE_LIKE = new RegExp(`(?<!\\d)\\+?(?:38${GAP})?0${GAP}[1-9](?:${GAP}\\d){8}(?!\\d)|\\+[1-9](?:${GAP}\\d){9,14}(?!\\d)`, 'g');
+// «авто 108 0501234567», «0501234567 2013 року». Код оператора починається з 3–9 і пишеться разом, тому
+// дата «05.01 050…» і двигун «2.0 2014 15000» — не телефон. Іноземний — лише з плюсом: його довжини ми не знаємо.
+const GAP = '[\\s()./\\p{Pd}]*'; // \p{Pd} — усі види дефісів і тире
+export const PHONE_LIKE = new RegExp(
+  `(?<!\\d)(?:\\+\\s?)?(?:(?:380?|8)${GAP})?0${GAP}[3-9]\\d(?:${GAP}\\d){7}(?!\\d)|\\+\\s?[1-9](?:${GAP}\\d){9,12}(?![\\d:])`, 'gu');
 
 export function normalizePhone(input) {
   const raw = String(input ?? '').trim();
-  if (!/^\+?[\d\s().-]+$/.test(raw)) return null;
+  if (!/^\+?[\d\s()./\p{Pd}]+$/u.test(raw)) return null;
   const digits = raw.replace(/\D/g, '');
-  if (/^0\d{9}$/.test(digits)) return `+38${digits}`;
-  if (/^380\d{9}$/.test(digits)) return `+${digits}`;
-  if (raw.startsWith('+') && !digits.startsWith('380') && /^[1-9]\d{9,14}$/.test(digits)) return `+${digits}`;
+  if (/^(380?|8)?0\d{9}$/.test(digits)) return `+380${digits.slice(-9)}`; // «+380 (050) …» теж пишуть
+  if (raw.startsWith('+') && /^(?!38(0|\d{9}$))[1-9]\d{9,12}$/.test(digits)) return `+${digits}`; // «+38 50 …» — забули нуль
   return null;
 }
