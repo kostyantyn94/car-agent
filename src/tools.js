@@ -84,11 +84,12 @@ export const searchToRemember = ({ list }) =>
   list?.cars.length ? { ids: idsOf(list), filters: list.filters, sort: list.sort, page: list.page } : null;
 
 // «Перший» — це позиція у видачі, яку бачить користувач. Якщо в цьому ж повідомленні був ще один пошук,
-// номер неоднозначний: код не вгадує, а просить модель передати id.
-function carIdAt(place, { list, lastSearch }) {
+// номер неоднозначний: код не вгадує, а просить модель передати id. Якщо вона вже передала id одного з двох, цього досить.
+function carIdAt(place, id, { list, lastSearch }) {
   const seen = lastSearch?.ids ?? [];
   const found = idsOf(list);
   const [a, b] = [seen[place - 1], found[place - 1]];
+  if (id && (id === a || id === b)) return id;
   if (a && b && a !== b) {
     throw new ToolError('ambiguous_position', `Номер ${place} у видачі, яку бачить користувач, — це id ${a}, а в новому пошуку — id ${b}. Передай потрібний id.`);
   }
@@ -101,7 +102,7 @@ function carIdAt(place, { list, lastSearch }) {
 
 async function resolveCar({ id, position: place }, turn, cars) {
   if (!id && !place) throw new ToolError('invalid_arguments', 'Передай position або id авто.');
-  const wanted = place ? carIdAt(place, turn) : id;
+  const wanted = place ? carIdAt(place, id, turn) : id;
   if (id && id !== wanted) throw new ToolError('invalid_arguments', `id ${id} і номер ${place} — різні авто: під номером ${place} у видачі id ${wanted}. Передай лише id або лише position.`);
   const [car] = await cars.getMany([wanted]);
   if (!car) throw new ToolError('car_not_found', `Авто з id ${wanted} немає. Візьми авто з останньої видачі.`);
