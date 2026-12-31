@@ -143,7 +143,7 @@ async function loadPending(pool, cars, { id, pending }) {
 }
 
 // Заявка, про яку спитали раніше, чекає далі, лише якщо користувач щось уточнив про те саме авто.
-// Будь-що інше («краще третій», «ні», новий пошук) означає, що перед створенням треба спитати ще раз.
+// Будь-що інше («краще третій», «ні», показали інші авто) означає, що перед створенням треба спитати ще раз.
 function nextPending({ booking, pending }, { text, answer, turnId }) {
   if (booking) return booking.status === 'confirm' ? { car_id: booking.car.id, phone: booking.phone, turn_id: turnId } : null;
   const isAboutSameCar = pending && keepsWaiting(text) && answer.cars.every((car) => car.id === pending.car.id);
