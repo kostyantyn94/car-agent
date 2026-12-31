@@ -85,6 +85,9 @@ test('умову, про яку не йшлося, модель не скасо�
   }
   for (const [text, clear, refused] of [
     ['А тепер Audi A6, прибери обмеження по пробігу', ['price_to', 'mileage_to'], ['price_to']], ['Почнімо заново: Audi A6, бюджет не важливий', all, []],
+    ['Тепер Audi A6, скинь пробіг', ['price_to', 'mileage_to'], ['price_to']], ['Забудь про BMW, покажи Audi A6', ['price_to'], ['price_to']],
+    ['Скинь мені Audi A6', ['price_to'], ['price_to']], ['Скасуй це, краще Audi A6', ['price_to'], ['price_to']], ['Прибери BMW, давай Audi A6', ['price_to'], ['price_to']],
+    ['Забудь про все, давай Audi A6', all, []], ['Забудь, що я казав. Audi A6', all, []], ['Скинь усі фільтри і покажи Audi A6', all, []],
   ]) assert.deepEqual(kept(text, { ...audi, clear }), refused, text);
   for (const text of ['Прибрати все й показати Audi A6', 'Відміни умови, цікавить Audi A6', 'Можешь убрать всё? Audi A6', 'Audi A6, вартість не важлива']) {
     assert.deepEqual(kept(text, { ...audi, clear: ['price_to'] }), [], text);
@@ -110,7 +113,7 @@ test('модель не повертається до авто, від яког�
   assert.deepEqual(rejected(['Знайди БМВ х5', 'А тепер Audi A6', 'Зроби бюджет до 15 тисяч'], car), ['brand', 'model']);
   assert.deepEqual(rejected(['X5', 'А тепер 520d', 'до 15 тисяч'], car, { brand: 'bmw', model: '520' }), ['brand', 'model']);
   assert.deepEqual(rejected(['BMW X5', 'Покажи всі BMW', 'до 15 тисяч'], car, { brand: 'bmw' }), ['brand', 'model']);
-  for (const text of ['У яких містах вони продаються?', 'А дизельні є?', 'Покажи ще']) assert.deepEqual(rejected(['BMW X5', 'А тепер Audi A6', text], car), ['brand', 'model'], text);
+  for (const text of ['У яких містах вони продаються?', 'А дизельні є?', 'Покажи ще', 'Прибери обмеження по пробігу']) assert.deepEqual(rejected(['BMW X5', 'А тепер Audi A6', text], car), ['brand', 'model'], text);
   for (const same of [{}, { brand: 'Audi' }, { model: 'A6' }]) assert.deepEqual(rejected(['Audi', 'А тепер A6', 'до 15 тисяч'], same), []); // нічого не змінила
   for (const texts of [
     ['BMW X5', 'А тепер Audi A6', 'А X5 до 15 тисяч є?'], // назвав зараз
@@ -132,6 +135,7 @@ test('модель не повертається до авто, від яког�
     ['BMW X5', 'А тепер Audi A6', 'Возвращаемся к той модели'],
     ['BMW X5', 'А тепер Audi A6', 'Нет, давай обратно те, первые'],
     ['BMW X5', 'А тепер Audi A6', 'А X 5 ще є?'],
+    ['BMW X5', 'А тепер Audi A6', 'Прибери Audi'],
     ['Audi A6', 'бімер до 15 тисяч'], // такого слова код не знає: довіряємо моделі
   ]) assert.deepEqual(rejected(texts, car), [], texts.at(-1));
   assert.deepEqual(rejected(['BMW X5', 'А тепер Audi A6', 'Перша дорога, є дешевші?'], car), ['brand', 'model']); // перша в цій видачі

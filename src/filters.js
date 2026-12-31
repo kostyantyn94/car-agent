@@ -57,8 +57,11 @@ function limitsByNumber(text, models) {
   return numbers.length ? ['year_from', 'year_to'] : [];
 }
 
+// «Почнімо заново», «прибери все», «скинь фільтри». А «забудь про BMW» і «скинь мені Audi A6» (тобто надішли) умов не скасовують.
+const REMOVES = 'забудь|приб[ер]|уб(?:ер|р)|скасу|відмін(?!н)|отмен|зніми|знят|скин|скид|сброс|очист';
 const START_OVER = new RegExp(`(?<!\\p{L})(?:${[
-  'заново|спочатку|з початку|сначала|з нуля|с нуля|забудь|приб[ер]|уб(?:ер|р)|скасу|відмін(?!н)|отмен|зніми|знят|скин|скид|сброс|очист',
+  'заново|спочатку|з початку|сначала|з нуля|с нуля|забудь(?! (?:про|о|об) )',
+  `(?:${REMOVES})\\p{L}*\\s+(?:\\p{L}+\\s+){0,2}(?:[ву]с[её](?!\\p{L})|ф[іи]льтр|обмеж|огранич|умов|услов|критер|параметр|пошук|поиск)`,
   'без (?:обмежен|огранич|фільтр|фильтр|умов)|нов\\p{L}+ (?:пошук|поиск)|[ву]с[іе] (?:авто|машин|вар[іи]ант|оголошен|объявлен)',
 ].join('|')})`, 'iu');
 
@@ -72,15 +75,18 @@ export function notAsked(changes, clear, current, { userText, userTexts, questio
   const isNamed = (value) => texts.some((text) => namesNumber(text, value)); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
   const changed = LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !canChange.includes(key) && !isNamed(changes[key]));
   // «А тепер Audi A6» решти умов не скасовує. Якщо ж авто не названо («можеш прибрати обмеження?»), скасуванню довіряємо.
-  // «Прибери все» — усі умови, а «прибери обмеження по пробігу» — лише цю.
-  const startsOver = START_OVER.test(CANCELLED.reduce((rest, { pattern }) => rest.replace(pattern, ''), userText));
+  // «Прибери все» — усі умови, а «прибери обмеження по пробігу» — лише цю, тому такі слова тут не рахуємо.
+  const rest = CANCELLED.reduce((text, { pattern }) => text.replace(pattern, ''), userText);
+  const startsOver = START_OVER.test(rest);
   const cancelled = !namesCar || startsOver ? [] : CONDITIONS.filter((key) => clear.includes(key) && current[key] && !discussed.includes(key));
-  const isOldCar = !namesCar && !startsOver && !GOES_BACK.test(userText) && isLeftBehind(changes, current, texts);
+  const isOldCar = !namesCar && !startsOver && !GOES_BACK.test(rest) && isLeftBehind(changes, current, texts);
   return [...new Set([...changed, ...cancelled, ...(isOldCar ? ['brand', 'model'] : [])])];
 }
 
-// «Дорого, поверни попередні», «покажи їх знову», «перший список».
-const GOES_BACK = /(?<!\p{L})(?:(?:по)?вер[нт]|возвра|назад|обратно|попередн|предыдущ|повтор|знов|снова|раніше|раньше|(?:ще|еще|ещё) раз|пер[шв]\p{L}+ (?:пошук|поиск|спис))/iu;
+// «Дорого, поверни попередні», «покажи їх знову», «перший список», «прибери Audi».
+const GOES_BACK = new RegExp(
+  `(?<!\\p{L})(?:${REMOVES}|(?:по)?вер[нт]|возвра|назад|обратно|попередн|предыдущ|повтор|знов|снова|раніше|раньше|(?:ще|еще|ещё) раз|пер[шв]\\p{L}+ (?:пошук|поиск|спис))`, 'iu',
+);
 
 // BMW X5 → «А тепер Audi A6» → «У яких містах вони продаються?»: про X5 говорили раніше, ніж про A6, а зараз не згадали.
 function isLeftBehind({ brand, model }, current, userTexts) {
