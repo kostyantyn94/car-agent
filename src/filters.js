@@ -42,7 +42,7 @@ const LIMIT_WORDS = [
 const AMOUNT = /десят|дц[ая]т|сорок|(?<!\p{L})т[иы][сщ]|млн|м[іи]ль?йон|миллион|\d\s?[кk](?!\p{L})/iu; // «до двадцяти», «до мільйона», «9к»
 const ADJUST = /(?<!\p{L})(?:збільш|зменш|підн|підвищ|зниз|послаб|розшир|увелич|уменьш|подним|повыс|сниз|ослаб|расшир|тро[хш]|немног|чуть)/iu;
 
-function limitWords(text) {
+export function limitWords(text) {
   const named = LIMIT_WORDS.filter(([words]) => words.test(text)).flatMap(([, keys]) => keys);
   // «Розшир пошук», «трохи більше, але дизель»: яку саме межу змінити, вирішує модель.
   return ADJUST.test(text) && !named.some((key) => LIMITS.includes(key)) ? CONDITIONS : named;

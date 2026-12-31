@@ -158,6 +158,16 @@ test('пошук авто, про яке вже не йдеться: порож�
 
 test('назвали лише модель: марка перемикається сама', async () => {
   const chat = await chatWithResults();
+  // «Спершу дешевші» — теж пошук, хоч модель і назвала в ньому попереднє авто: діють нинішні умови.
+  const sorted = await chatWithResults();
+  llm.script(call(['search_cars', { brand: 'Audi', model: 'A6' }]), say('Ось Audi A6.'));
+  await sorted.send('А тепер Audi A6');
+  llm.script(call(['search_cars', { ...X5, sort: 'cheapest' }]), say('Спершу дешевші.'));
+  assert.deepEqual(ids(await sorted.send('Відсортуй за ціною')), [110, 108, 109, 111]);
+  llm.script(call(['search_cars', { ...X5, sort: 'cheapest' }]), say('Не знаю.'));
+  await sorted.send('У яких містах вони?');
+  assert.deepEqual(errorsOf(await sorted.steps()).slice(-1), ['search_not_asked']);
+
   llm.script(call(['search_cars', { model: 'A6' }]), say('Ось A6.'));
   assert.deepEqual((await chat.send('А тепер A6')).body.filters, { brand: 'audi', model: 'a6', price_to: 20000 });
   llm.script(call(['search_cars', { brand: 'Audi', model: '520d' }]), say('Ось 520.')); // марка лишилася з попередньої теми

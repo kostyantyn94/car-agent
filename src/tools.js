@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { cancelledByUser, FILTER_KEYS, mergeFilters, namesNumber, notAsked } from './filters.js';
+import { cancelledByUser, FILTER_KEYS, limitWords, mergeFilters, namesNumber, notAsked } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
 import { carIds, comparison, emptyAdvice, mileage } from './render.js';
@@ -137,7 +137,8 @@ const handlers = {
     const { filters, notes } = mergeFilters(turn.filters, changes, [...clear.filter((key) => !ignored.includes(key)), ...cancelled]);
     if (ignored.length) notes.push(`${ignored.join(', ')} не застосовано: користувач цього не просив`);
     // «У яких містах вони?» — не пошук. Модель шукає попереднє авто, а видачу нинішньої марки прийняла б за «BMW X5 у базі немає».
-    if (turn.discussed.length && ignored.includes('brand') && !showMore && isDeepStrictEqual(filters, turn.filters)) {
+    const isSorting = newSort && limitWords(turn.userText).length > 0; // «спершу дешевші»: а це пошук
+    if (turn.discussed.length && ignored.includes('brand') && !showMore && !isSorting && isDeepStrictEqual(filters, turn.filters)) {
       throw new ToolError('search_not_asked', `Пошуку не було: користувач його не просив. Щойно йшлося про ${carIds(turn.discussed)}. Відкрий потрібні авто через get_car з id.`);
     }
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову чи назване ним число.
