@@ -30,6 +30,14 @@ export const dialogs = [
     ],
   },
   {
+    name: 'Звичайні слова бюджету не змінюють',
+    turns: [
+      X5,
+      { say: 'Ок, покажи Mazda 6', expect: { filters: { brand: 'mazda', model: '6', price_to: 20000 }, cars: [] } },
+      { say: 'Давай знову BMW X5', expect: { filters: { brand: 'bmw', model: 'x5', price_to: 20000 }, cars: [102, 101, 103, 106] } },
+    ],
+  },
+  {
     name: 'Скасування фільтра',
     turns: [
       { say: 'Знайди Skoda Octavia, дизель', expect: { filters: { brand: 'skoda', model: 'octavia', fuel: 'diesel' }, cars: [121, 123] } },
@@ -139,6 +147,13 @@ export const dialogs = [
       { say: 'Запиши мене на огляд першого', expect: { requests: 0, text: /номер|телефон/i } },
       { say: PHONE, expect: { tools: ['create_viewing_request'], requests: 0, text: /id 102/ } },
       { say: 'Ні, я передумав', expect: { requests: 0, noTools: ['create_viewing_request'] } },
+    ],
+  },
+  {
+    name: 'Заявка: телефон одразу після іншого числа',
+    turns: [
+      { say: 'Запиши мене на огляд авто 108 0501234567', expect: { tools: ['create_viewing_request'], cars: [108], requests: 0, text: /Телефон: \+380501234567/ } },
+      { say: 'Давайте', expect: { requests: 1, cars: [108] } },
     ],
   },
   {
