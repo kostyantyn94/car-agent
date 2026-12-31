@@ -15,7 +15,7 @@ export async function runAgent({ llm, cars, trace, turn, history, maxSteps, dead
   const messages = buildMessages(describeState(turn), history, turn.userText);
   const toolCalls = [];
   let badAnswers = 0;
-  let fallback;
+  let problem;
 
   const callTool = async (name, args) => {
     const startedAt = Date.now();
@@ -55,20 +55,21 @@ export async function runAgent({ llm, cars, trace, turn, history, maxSteps, dead
       continue;
     }
 
-    const problem = findProblem(reply.text, { turn, toolCalls, firstTry: badAnswers === 0 });
+    problem = findProblem(reply.text, { turn, toolCalls, firstTry: badAnswers === 0 });
     if (!problem) return composeAnswer(turn, reply.text);
 
     await trace.guard(problem.code, { text: reply.text, message: problem.message });
     badAnswers += 1;
-    fallback = problem.fallback;
     // Порожню відповідь теж показуємо моделі: на незмінений запит вона відповіла б так само. Порожній content приймають не всі сервіси.
     messages.push({ role: 'assistant', content: reply.text || '(порожня відповідь)' }, { role: 'user', content: `[Перевірка системи] ${problem.message}` });
   }
 
   // Модель не впоралася. Віддаємо те, що вже зібрали інструменти, або чесне пояснення.
   await trace.guard('gave_up', { badAnswers, maxSteps });
-  const hasFacts = turn.list || turn.details.length || turn.summaries.length;
-  return composeAnswer(turn, hasFacts ? '' : fallback);
+  if (turn.list || turn.details.length || turn.summaries.length) return composeAnswer(turn);
+  // Код сам перепитує про заявку, тому вона й далі чекає на згоду.
+  if (problem?.code === 'booking_without_tool' && turn.pending) turn.booking = { status: 'confirm', car: turn.pending.car, phone: turn.pending.phone };
+  return composeAnswer(turn, problem?.fallback);
 }
 
 async function askModel({ llm, trace, messages, deadline, toolChoice }) {

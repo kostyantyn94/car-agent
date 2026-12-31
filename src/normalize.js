@@ -129,3 +129,5 @@ export function normalizePhone(input) {
   if (raw.startsWith('+') && /^(?!38(0|\d{9}$))[1-9]\d{9,12}$/.test(digits)) return `+${digits}`; // «+38 50 …» — забули нуль
   return null;
 }
+
+export const phonesIn = (text) => (text.match(PHONE_LIKE) ?? []).map(normalizePhone).filter(Boolean);

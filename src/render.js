@@ -91,5 +91,5 @@ export function bookingStatus({ pending, requests }) {
   if (pending) return `Заявку ще не створено, чекаю на ваше підтвердження.\n${booking(pending)}\n\n${ASK}`;
   if (!requests.length) return 'Заявку ще не створено. Напишіть, яке авто з видачі вас цікавить, і ваш номер телефону.';
   const list = requests.map((r) => `• ${carName(r)} (id ${r.car_id}), телефон ${r.phone}`).join('\n');
-  return `Створені заявки:\n${list}\nЩоб записатися на інше авто, назвіть його.`;
+  return `Створені заявки:\n${list}\nЗмінити чи скасувати їх тут не можна. Щоб записатися на інше авто, назвіть його.`;
 }

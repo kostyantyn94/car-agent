@@ -5,7 +5,7 @@ import { isConfirmation } from './confirmation.js';
 import { transaction } from './db.js';
 import { ApiError } from './errors.js';
 import { createConversationLock } from './lock.js';
-import { normalizePhone, PHONE_LIKE } from './normalize.js';
+import { phonesIn } from './normalize.js';
 import { searchToRemember } from './tools.js';
 import { createTrace } from './trace.js';
 
@@ -112,7 +112,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       requests: requests.rows,
       userTexts, // що писав користувач за весь діалог: щоб модель не змінила фільтр сама
       question: questionsIn(lastAnswer?.text ?? ''), // на що він міг відповісти словами «так» чи «можна»
-      userPhones: userTexts.flatMap((t) => t.match(PHONE_LIKE) ?? []).map(normalizePhone), // і не вигадала номер
+      userPhones: userTexts.flatMap(phonesIn), // і не вигадала номер
       // Що зробили інструменти в цьому повідомленні:
       list: null, // пошук: { cars, total, uncertain, filters, sort, page, first, advice }
       details: [], // авто, дані яких запитала модель

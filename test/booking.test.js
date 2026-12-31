@@ -210,8 +210,21 @@ test('модель сама каже «заявку створено» або п
   llm.script(forever(say('Ви записані на огляд.')));
   assert.match((await stubborn.send('Запиши на 101')).body.message.text, /^Заявку ще не створено/);
 
+  // На «підтверджую» модель відповідає словами: що б вона не написала, стан заявки каже код.
+  const created = (await chatWithPending()).chat;
+  await created.send('Так, підтверджую');
+  llm.script(forever(say('Підтверджено! Дякую.')));
+  assert.match((await created.send('Так, підтверджую')).body.message.text, /^Створені заявки:\n• BMW X5, 2013[^\n]*\nЗмінити чи скасувати їх тут не можна/);
+
+  // Код перепитав сам, отже заявка й далі чекає: наступне «так» її створює.
+  const { chat } = await chatWithPending();
+  llm.script(forever(say('Домовилися, вас записано на суботу.')));
+  assert.match((await chat.send('Так, тільки в суботу')).body.message.text, /^Перевірте заявку[\s\S]*id 101/);
+  await chat.send('Так');
+  assert.equal((await chat.requests()).length, 1);
+
   const honest = await app.newChat();
-  llm.script(say('Щоб записати вас на огляд, потрібен номер телефону. Заявку ще не створено.'));
+  llm.script(say('Щоб записати вас на огляд BMW X5, напишіть номер телефону. Заявку ще не створено.'));
   assert.match((await honest.send('Запиши на 101')).body.message.text, /^Щоб записати вас/);
 });
 
