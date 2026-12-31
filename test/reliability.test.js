@@ -48,6 +48,33 @@ test('клієнт розірвав з\'єднання й повторив: от
   }
 });
 
+test('«перший» — з видачі, яку користувач бачив, а не з тієї, що до нього не дійшла', async () => {
+  const model = forever(async ({ messages }) => {
+    await sleep(100);
+    const { role, content } = messages.at(-1);
+    if (role === 'tool') return say('Ось.');
+    return content.includes('перший') ? call(['get_car', { position: 1 }]) : call(['search_cars', { brand: 'Audi', model: 'A6' }]);
+  });
+  const chatWithX5 = async () => {
+    const chat = await app.newChat();
+    llm.script(call(['search_cars', { brand: 'BMW', model: 'X5', price_to: 20000 }]), say('Ось BMW X5.'));
+    assert.equal(ids(await chat.send('BMW X5 до 20 тисяч'))[0], 102);
+    llm.script(model);
+    return chat;
+  };
+
+  const lost = await chatWithX5();
+  await assert.rejects(lost.send('А тепер Audi A6', { signal: AbortSignal.timeout(50) }));
+  const res = await lost.send('Покажи детальніше перший');
+  assert.deepEqual([ids(res), res.body.filters.model], [[102], 'a6']); // авто з екрана, а умови ті, що назвав користувач
+
+  // Обидва повідомлення надіслано разом: на екрані досі стара видача.
+  const both = await chatWithX5();
+  const [audi, shown] = await Promise.all([both.send('А тепер Audi A6'), both.send('Покажи детальніше перший')]);
+  assert.deepEqual([ids(audi)[0], ids(shown)], [109, [102]]);
+  assert.deepEqual(ids(await both.send('Тепер перший')), [109]); // нову видачу вже видно
+});
+
 test('клієнт скасував зайву копію: наступне таке саме повідомлення не губиться', async () => {
   const chat = await app.newChat();
   llm.script(slow(150, say('Раз.')));

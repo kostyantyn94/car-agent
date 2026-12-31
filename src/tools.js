@@ -79,9 +79,9 @@ export const toolDefinitions = [
 
 const idsOf = (list) => list?.cars.map((car) => car.id) ?? [];
 
-// Що означатимуть «перший» і «покажи ще» після цієї відповіді. Порожній пошук попередню видачу не стирає.
-export const searchToRemember = ({ list, lastSearch }) =>
-  list?.cars.length ? { ids: idsOf(list), filters: list.filters, sort: list.sort, page: list.page } : lastSearch;
+// Що означатимуть «перший» і «покажи ще» після цієї відповіді. Порожній пошук видачею не вважаємо: діє попередня.
+export const searchToRemember = ({ list }) =>
+  list?.cars.length ? { ids: idsOf(list), filters: list.filters, sort: list.sort, page: list.page } : null;
 
 // «Перший» — це позиція у видачі, яку бачить користувач. Якщо в цьому ж повідомленні був ще один пошук,
 // номер неоднозначний: код не вгадує, а просить модель передати id.

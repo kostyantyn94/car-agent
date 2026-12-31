@@ -20,7 +20,6 @@ CREATE INDEX IF NOT EXISTS cars_search_idx ON cars (brand_key, price_usd) WHERE 
 CREATE TABLE IF NOT EXISTS conversations (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   filters     jsonb NOT NULL DEFAULT '{}',
-  last_search jsonb,                         -- остання видача, яку бачив користувач: {ids, filters, sort, page}
   pending     jsonb,                         -- заявка, що чекає підтвердження: {car_id, phone, turn_id}; turn_id — де про неї спитали
   created_at  timestamptz NOT NULL DEFAULT now()
 );
@@ -32,6 +31,7 @@ CREATE TABLE IF NOT EXISTS turns (
   user_text       text NOT NULL,
   idempotency_key text,
   response        jsonb NOT NULL,
+  last_search     jsonb,                     -- видача з цієї відповіді: {ids, filters, sort, page}; NULL — її не було
   delivered       boolean NOT NULL DEFAULT true, -- false: клієнт розірвав з'єднання до відповіді
   created_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (conversation_id, idempotency_key)

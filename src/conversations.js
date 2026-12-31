@@ -80,7 +80,7 @@ async function findRepeated(db, { id, text, key, seenTurnId }) {
 // Збирає робочий стан ходу з бази. Джерело правди — БД, а не історія повідомлень.
 async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
   const conversation = await getConversation(pool, id);
-  const [history, requests, userMessages, lastCars, pending] = await Promise.all([
+  const [history, requests, userMessages, lastSearch, pending] = await Promise.all([
     pool.query(
       `SELECT role, left(context_text, ${MAX_CONTEXT_CHARS}) AS text FROM messages
        WHERE conversation_id = $1 ORDER BY seq DESC LIMIT $2`,
@@ -92,7 +92,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       [id],
     ),
     pool.query(`SELECT text FROM messages WHERE conversation_id = $1 AND role = 'user' ORDER BY seq`, [id]),
-    cars.getMany(conversation.last_search?.ids ?? []),
+    loadLastSearch(pool, { id, seenTurnId }),
     loadPending(pool, cars, conversation),
   ]);
 
@@ -105,8 +105,8 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
     turn: {
       userText: text,
       filters: conversation.filters,
-      lastSearch: conversation.last_search,
-      lastCars,
+      lastSearch,
+      lastCars: await cars.getMany(lastSearch?.ids ?? []),
       pending,
       confirmed: Boolean(wasAsked) && isConfirmation(text, pending),
       requests: requests.rows.map(({ phone, ...car }) => ({ car, phone })),
@@ -120,6 +120,16 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       booking: null, // що сталося із заявкою: { status, car, phone }
     },
   };
+}
+
+// Остання видача, яку користувач бачив: вона з'явилася до цього повідомлення й дійшла до нього.
+async function loadLastSearch(pool, { id, seenTurnId }) {
+  const { rows } = await pool.query(
+    `SELECT last_search FROM turns WHERE conversation_id = $1 AND id <= $2 AND delivered AND last_search IS NOT NULL
+     ORDER BY id DESC LIMIT 1`,
+    [id, seenTurnId],
+  );
+  return rows[0]?.last_search;
 }
 
 async function loadPending(pool, cars, { id, pending }) {
@@ -151,8 +161,9 @@ async function commitTurn(pool, { id, messageId, text, key, turn, answer, delive
 
   await transaction(pool, async (db) => {
     const { rows } = await db.query(
-      `INSERT INTO turns (conversation_id, user_text, idempotency_key, response, delivered) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [id, text, key, response, delivered],
+      `INSERT INTO turns (conversation_id, user_text, idempotency_key, response, last_search, delivered)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [id, text, key, response, searchToRemember(turn), delivered],
     );
     await db.query(
       `INSERT INTO messages (id, conversation_id, role, text, context_text)
@@ -166,8 +177,8 @@ async function commitTurn(pool, { id, messageId, text, key, turn, answer, delive
         [id, turn.booking.car.id, turn.booking.phone],
       );
     }
-    await db.query('UPDATE conversations SET filters = $2, last_search = $3, pending = $4 WHERE id = $1', [
-      id, turn.filters, searchToRemember(turn), nextPending(turn, { text, answer, turnId: rows[0].id }),
+    await db.query('UPDATE conversations SET filters = $2, pending = $3 WHERE id = $1', [
+      id, turn.filters, nextPending(turn, { text, answer, turnId: rows[0].id }),
     ]);
   });
   return response;
