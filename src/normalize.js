@@ -2,15 +2,15 @@
 // Працює однаково для оголошень під час завантаження і для аргументів моделі під час пошуку.
 
 const BRANDS = {
-  bmw: { label: 'BMW', aliases: ['бмв'] },
+  bmw: { label: 'BMW', aliases: ['бмв', 'беха', 'бєха', 'бэха', 'бумер'] },
   audi: { label: 'Audi', aliases: ['ауді', 'ауди'] },
   toyota: { label: 'Toyota', aliases: ['тойота'] },
   skoda: { label: 'Skoda', aliases: ['шкода'] },
-  volkswagen: { label: 'Volkswagen', aliases: ['vw', 'фольксваген'] },
-  'mercedes-benz': { label: 'Mercedes-Benz', aliases: ['mercedes', 'mercedes benz', 'мерседес', 'мерседес-бенц'] },
+  volkswagen: { label: 'Volkswagen', aliases: ['vw', 'фольксваген', 'фолькс', 'фольц'] },
+  'mercedes-benz': { label: 'Mercedes-Benz', aliases: ['mercedes', 'mercedes benz', 'мерседес', 'мерседес-бенц', 'мерс'] },
   honda: { label: 'Honda', aliases: ['хонда'] },
   mazda: { label: 'Mazda', aliases: ['мазда'] },
-  hyundai: { label: 'Hyundai', aliases: ['хюндай', 'хендай', 'хундай', 'гюндай'] },
+  hyundai: { label: 'Hyundai', aliases: ['хюндай', 'хьюндай', 'хендай', 'хундай', 'гюндай'] },
   kia: { label: 'Kia', aliases: ['кіа', 'киа'] },
   renault: { label: 'Renault', aliases: ['рено'] },
   nissan: { label: 'Nissan', aliases: ['ніссан', 'нісан', 'ниссан'] },
@@ -26,15 +26,15 @@ const BRANDS = {
   volvo: { label: 'Volvo', aliases: ['вольво'] },
 };
 
-// «Шкоду», «Октавії», «Тойоти»: порівнюємо без останньої голосної, яка змінюється за відмінками.
-const stem = (word) => (/^[а-яіїєґ]{4,}$/.test(word) ? word.replace(/[аеєиіїйоуюяь]$/, '') : word);
+// «Шкоду», «Октавії», «Тойотою», «мерсів»: порівнюємо без закінчення, яке змінюється за відмінками.
+const stem = (word) => (/^[а-яіїєґ]{4,}$/.test(word) ? word.replace(/(ою|єю|ей|ом|ем|ів|ов|[аеєиіїйоуыюяь])$/, '') : word);
 
 const MODELS = new Map(Object.entries({
   октавія: 'octavia', октавия: 'octavia', суперб: 'superb', камрі: 'camry', камри: 'camry',
-  королла: 'corolla', корола: 'corolla', 'рав 4': 'rav4', рав4: 'rav4', пассат: 'passat', пасат: 'passat',
-  гольф: 'golf', тігуан: 'tiguan', тигуан: 'tiguan', туссан: 'tucson', туксон: 'tucson',
+  королла: 'corolla', корола: 'corolla', 'рав 4': 'rav4', 'рав-4': 'rav4', рав4: 'rav4', 'rav 4': 'rav4', 'rav-4': 'rav4', пассат: 'passat', пасат: 'passat',
+  гольф: 'golf', тігуан: 'tiguan', тигуан: 'tiguan', туссан: 'tucson', тусан: 'tucson', туксон: 'tucson',
   спортейдж: 'sportage', спортаж: 'sportage', меган: 'megane', ліф: 'leaf', лиф: 'leaf',
-  фокус: 'focus', форестер: 'forester', 'модель 3': 'model 3',
+  фокус: 'focus', форестер: 'forester', 'модель 3': 'model 3', model3: 'model 3', cx5: 'cx-5', crv: 'cr-v', црв: 'cr-v',
 }).map(([alias, model]) => [stem(alias), model]));
 
 // Кириличні літери, які виглядають як латинські: «Х5» і «X5» для людини однакові.
@@ -81,24 +81,25 @@ export function modelName(input) {
     .replace(/[()]/g, ' ')
     .replace(/[-\s]*(class|klasse|клас|класс)$/, '')
     .replace(/(\d{3})\s?(d|i|e|cdi|д)$/, '$1') // «520d», «E 220 CDI»: літера означає двигун, а не модель
+    .replace(/^(\p{L})(\d{3})$/u, '$1 $2') // «E220», «С200»: у Mercedes літеру пишуть окремо
     .replace(/\s+/g, ' ')
     .trim();
-  if (MODELS.has(stem(value))) return MODELS.get(stem(value));
   // Літери замінюємо лише в коротких кодах моделі (Х5, А6, С 200), а не у звичайних словах.
-  return value
+  const latin = value
     .split(/([\s-])/)
     .map((token) => (/\d/.test(token) || token.length <= 2 ? [...token].map((c) => LOOKALIKES[c] ?? c).join('') : token))
     .join('');
+  return MODELS.get(stem(value)) ?? MODELS.get(latin) ?? latin;
 }
 
 // Ключ для порівняння: дефіс і пробіл рівнозначні.
 export const modelKey = (input) => modelName(input).replace(/[-\s]+/g, ' ').trim();
 
-// Чи названо авто в тексті: за моделлю («х5», «520d»), а якщо її немає, то за маркою («БМВ»).
+// Чи названо авто в тексті: за моделлю («х5», «х-5», «520d»), а якщо її немає, то за маркою («БМВ»).
 export function mentions(text, { brand, model }) {
   const key = modelKey(model ?? '');
   const words = text.split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
-  if (key) return words.some((word) => [key, key.split(' ')[0]].includes(modelKey(word)));
+  if (key) return words.some((word) => [key.replaceAll(' ', ''), key.split(' ')[0]].includes(modelKey(word).replaceAll(' ', '')));
   return Boolean(brand) && words.some((word) => brandKey(word) === brandKey(brand));
 }
 

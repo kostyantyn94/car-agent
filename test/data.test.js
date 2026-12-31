@@ -14,7 +14,10 @@ test('різні написання марки зводяться до одно�
   ]) assert.equal(brandKey(input), key, input);
   // відмінки: «покажи Шкоду», «пробіг Октавії»
   for (const [input, key] of [['Шкоду', 'skoda'], ['тойоти', 'toyota'], ['Мазді', 'mazda'], ['опеля', 'opel'], ['аудіо', 'аудіо']]) assert.equal(brandKey(input), key, input);
-  for (const [input, name] of [['Октавію', 'octavia'], ['гольфа', 'golf'], ['Камрі', 'camry']]) assert.equal(modelName(input), name, input);
+  // розмовні назви: «а беха до 15 є?»
+  for (const [input, key] of [['беху', 'bmw'], ['Бумер', 'bmw'], ['мерса', 'mercedes-benz'], ['фольц', 'volkswagen'], ['Хьюндай', 'hyundai']]) assert.equal(brandKey(input), key, input);
+  for (const [input, key] of [['маздою', 'mazda'], ['Мерседесів', 'mercedes-benz'], ['лексусом', 'lexus'], ['тойоты', 'toyota']]) assert.equal(brandKey(input), key, input);
+  for (const [input, name] of [['Октавію', 'octavia'], ['октавією', 'octavia'], ['гольфа', 'golf'], ['пасатів', 'passat'], ['Камрі', 'camry']]) assert.equal(modelName(input), name, input);
 });
 
 test('різні написання моделі зводяться до одного ключа', () => {
@@ -24,7 +27,9 @@ test('різні написання моделі зводяться до одн�
   assert.equal(modelKey('CR-V'), modelKey('cr v'));
   assert.equal(modelName('CR-V'), 'cr-v'); // у filters лишається звичне написання
   assert.equal(modelName('E-Class'), 'e');
-  assert.deepEqual(['520d', 'E 220 CDI', 'E220d', 'А6'].map(modelKey), ['520', 'e 220', 'e220', 'a6']);
+  assert.deepEqual(['520d', 'E 220 CDI', 'E220d', 'С200', 'А6'].map(modelKey), ['520', 'e 220', 'e 220', 'c 200', 'a6']);
+  // Модель інколи пише назву разом. У filters вона має бути така, як в оголошеннях.
+  for (const [input, name] of [['Model3', 'model 3'], ['CX5', 'cx-5'], ['СХ5', 'cx-5'], ['CRV', 'cr-v'], ['RAV 4', 'rav4'], ['РАВ-4', 'rav4']]) assert.equal(modelName(input), name, input);
 });
 
 test('марка й модель, склеєні в одному полі', () => {
