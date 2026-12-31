@@ -102,7 +102,7 @@ function carIdAt(place, { list, lastSearch }) {
 async function resolveCar({ id, position: place }, turn, cars) {
   if (!id && !place) throw new ToolError('invalid_arguments', 'Передай position або id авто.');
   const wanted = place ? carIdAt(place, turn) : id;
-  if (id && id !== wanted) throw new ToolError('invalid_arguments', `Номер ${place} у видачі — це id ${wanted}, а не ${id}. Передай щось одне.`);
+  if (id && id !== wanted) throw new ToolError('invalid_arguments', `id ${id} і номер ${place} — різні авто: під номером ${place} у видачі id ${wanted}. Передай лише id або лише position.`);
   const [car] = await cars.getMany([wanted]);
   if (!car) throw new ToolError('car_not_found', `Авто з id ${wanted} немає. Візьми авто з останньої видачі.`);
   return car;
