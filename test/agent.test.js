@@ -358,12 +358,12 @@ test('номер після нового пошуку в тому ж повід�
 test('одне повідомлення — один набір умов: модель не послаблює їх сама', async () => {
   const chat = await app.newChat();
   llm.script(
-    call(['search_cars', { brand: 'Porsche', model: '911', price_to: 5000 }]),
+    call(['search_cars', { brand: 'Porsche', model: '911', price_to: 5000 }]), call(['search_cars', {}]), // повторила
     call(['search_cars', { clear_filters: ['brand', 'model'], price_to: 10000 }]), say('Таких немає. Що змінити?'),
   );
   const res = await chat.send('Знайди Porsche 911 до 5 тисяч');
   assert.deepEqual([res.body.filters, ids(res)], [{ brand: 'porsche', model: '911', price_to: 5000 }, []]);
-  assert.deepEqual(errorsOf(await chat.steps()), [null, 'search_already_done']);
+  assert.deepEqual(errorsOf(await chat.steps()), [null, null, 'search_already_done']);
   // Додати забуту умову можна.
   llm.script(call(['search_cars', { clear_filters: ['all'], brand: 'BMW' }], ['search_cars', { price_to: 20000 }]), say('Ось BMW.'));
   assert.deepEqual((await chat.send('Інакше: BMW до 20 тисяч')).body.filters, { brand: 'bmw', price_to: 20000 });
