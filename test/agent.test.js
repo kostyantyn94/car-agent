@@ -349,6 +349,15 @@ test('одне повідомлення — один набір умов: мод
   await exact.send('Покажи другий');
   assert.deepEqual(errorsOf(await exact.steps()).slice(-1), ['invalid_arguments']);
 
+  // Разом з номером модель передала й id: він і каже, котре з двох авто мається на увазі.
+  const exact = await chatWithResults();
+  llm.script(call(['search_cars', { brand: 'Audi', model: 'A6', sort: 'cheapest' }]), call(['get_car', { id: 110, position: 1 }], ['get_car', { id: 102, position: 1 }]), say('Audi дешевша.'));
+  await exact.send('Порівняй перший з найдешевшою Audi A6');
+  assert.deepEqual(errorsOf(await exact.steps()).slice(-3), [null, null, null]);
+  llm.script(call(['get_car', { id: 110, position: 2 }]), say('Ось вона.')); // а тут id і номер — різні авто
+  await exact.send('Покажи другий');
+  assert.deepEqual(errorsOf(await exact.steps()).slice(-1), ['invalid_arguments']);
+
 
 test('марка й модель в одному полі, "any" замість «не вказано»', async () => {
   const chat = await chatWithResults();

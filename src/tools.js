@@ -141,8 +141,9 @@ const handlers = {
       throw new ToolError('search_not_asked', `Пошуку не було: користувач його не просив. Щойно йшлося про ${carIds(turn.discussed)}. Відкрий потрібні авто через get_car з id.`);
     }
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову чи назване ним число.
-    // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.
-    if (turn.list && Object.entries(turn.filters).some(([key, value]) => filters[key] !== value && !namesNumber(turn.userText, filters[key]))) {
+    // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач. Повтор видачі з екрана — ще не пошук.
+    const hasSearched = turn.list && !isDeepStrictEqual(idsOf(turn.list), turn.lastSearch?.ids);
+    if (hasSearched && Object.entries(turn.filters).some(([key, value]) => filters[key] !== value && !namesNumber(turn.userText, filters[key]))) {
       throw new ToolError('search_already_done', 'Пошук за цим повідомленням уже виконано, не змінюй його умов. Відповідай за результатом або запитай користувача, що змінити. Дві моделі порівнює get_model_summary.');
     }
 
