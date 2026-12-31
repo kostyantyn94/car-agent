@@ -68,6 +68,7 @@ test('умову, про яку не йшлося, модель не скасо�
     assert.deepEqual(kept(text, audi), ['year_from', 'price_to', 'mileage_to', 'fuel'], text);
   }
   assert.deepEqual(kept('Audi A6 до 15 тисяч', audi), ['year_from', 'price_to', 'mileage_to', 'fuel']); // нову суму модель передасть у price_to
+  assert.deepEqual(kept('А тепер Audi A6', { changes: { ...audi.changes, price_to: 20000 }, clear: [] }), []); // повторила діючий бюджет: це не зміна
   assert.deepEqual(kept('Ок, покажи Audi A6', { ...audi, clear: ['price_to'], question: 'Прибрати обмеження за ціною?' }), ['price_to']); // відповідає не на запитання
 
   for (const [text, clear] of [
