@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { cancelledByUser, FILTER_KEYS, mergeFilters, notAsked } from './filters.js';
+import { cancelledByUser, FILTER_KEYS, mergeFilters, namesNumber, notAsked } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
 import { comparison, emptyAdvice, mileage } from './render.js';
@@ -119,7 +119,9 @@ const forModel = (car) => ({
 const handlers = {
   async search_cars({ clear_filters: clear = [], sort: newSort, show_more: showMore, ...args }, turn, cars) {
     const changes = { ...args, ...splitName(args) };
-    const cancelled = cancelledByUser(turn.userText); // що користувач скасував словами, те скасовано, хай там що передала модель
+    // Що користувач скасував словами, те скасовано, хай там що передала модель. Але «ціна не важлива, аби до 30 тисяч» — нова межа.
+    const isNewLimit = (key) => changes[key] !== turn.filters[key] && namesNumber(turn.userText, changes[key]);
+    const cancelled = cancelledByUser(turn.userText).filter((key) => !isNewLimit(key));
     const ignored = notAsked(changes, turn.filters, turn);
     for (const key of [...cancelled, ...ignored]) delete changes[key];
     // «А тепер A6» після BMW: LLM не передає марку або лишає попередню, хоча A6 є тільки в Audi.

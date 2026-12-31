@@ -130,6 +130,20 @@ test('користувач скасував умову словами, а мод
   }
 });
 
+test('слова скасування разом із новим числом: це нова межа', async () => {
+  const x5 = { brand: 'bmw', model: 'x5' };
+  for (const [text, args, filters] of [
+    ['Рік не важливий, головне не старше 2012', { year_from: 2012 }, { ...x5, year_from: 2012, price_to: 20000 }],
+    ['Ціна не важлива, але до 30 тисяч', { price_to: 30000 }, { ...x5, price_to: 30000 }],
+    ['Прибери пробіг більше 200 тисяч', { mileage_to: 200000 }, { ...x5, price_to: 20000, mileage_to: 200000 }],
+    ['Прибери ціну до 20 тисяч', { price_to: 20000 }, x5], // число не нове: саме цю межу і скасували
+  ]) {
+    const chat = await chatWithResults();
+    llm.script(call(['search_cars', args]), say('Ось що є.'));
+    assert.deepEqual((await chat.send(text)).body.filters, filters, text);
+  }
+});
+
 test('модель заповнила всі поля нулями й порожніми рядками: це «не вказано», а не нові умови', async () => {
   const chat = await chatWithResults();
   // Так справді робить gpt-oss-20b.

@@ -11,18 +11,18 @@ const RANGES = [['year_from', 'year_to'], ['price_from', 'price_to']];
 const FILTER_WORDS = [
   ['марк', ['brand']],
   ['модел', ['model']],
-  ['рік|рок[уио]|год', ['year_from', 'year_to']],
-  ['цін|цен|бюджет', ['price_from', 'price_to']],
+  ['рік|рок[уио]|год(?!ин)', ['year_from', 'year_to']],
+  ['цін|цен(?!т)|бюджет', ['price_from', 'price_to']],
   ['пробіг|пробег', ['mileage_to']],
   ['пальн|палив|топлив', ['fuel']],
 ];
-const ANY = '(?:будь-як|люб(?:ий|а|е|і|ой|ая|ое|ые)(?!\\p{L})|не\\s?важ|не\\s?обмежен|без різниці|не має значення)\\p{L}*';
+const ANY = '(?:будь-як|люб(?:ий|а|е|і|ой|ая|ое|ые)(?!\\p{L})|не\\s?важ(?!к)|не\\s?обмежен|без різниці|не має значення)\\p{L}*';
 const LIMIT = '(?:обмежен|огранич|ліміт|фільтр|умов)\\p{L}*';
 const REMOVE = `(?:(?:прибер|скасу|зніми|убер)\\p{L}*(?:\\s+${LIMIT})?|без\\s+${LIMIT})(?:\\s+(?:по|за|на|щодо))?`;
 const CANCELLED = FILTER_WORDS.map(([word, keys]) => ({
   keys,
   pattern: new RegExp(
-    `(?<!\\p{L})(?:(?:${ANY}|${REMOVE})\\s+(?:${word})|(?:${word})\\p{L}*[\\s—:-]+(?:(?:випуску|авто|машини|вже|тепер|мені)\\s+)?${ANY})`, 'iu',
+    `(?<!\\p{L})(?:(?:${ANY}|${REMOVE})\\s+(?:${word})|(?:${word})\\p{L}*[\\s—:-]+(?:(?:випуску|авто|машини|вже|тепер|для|мене|мені|мне|взагалі|вообще)\\s+){0,2}${ANY})`, 'iu',
   ),
 }));
 
@@ -34,7 +34,7 @@ export const cancelledByUser = (text) => CANCELLED.filter(({ pattern }) => patte
 const LIMITS = ['year_from', 'year_to', 'price_from', 'price_to', 'mileage_to'];
 const LIMIT_WORDS = [
   [/(?<!\p{L}|сам\p{L}+ )(?:бюджет|цін|цен(?!т)|грош|деньг|гр(?:н|ив)|допла[тч]|(?:на|до)кин|(?:по|не|за)?(?:дешев|дорог|дорож(?:ч|е(?!й))))/iu, ['price_from', 'price_to']],
-  [/(?<!\p{L})(?:р[іо]к|год|л[іе]т(?!\p{L})|вік(?!н)|возраст|(?:по|не)?(?:нов|стар|св[іе]ж|моло[дж]))/iu, ['year_from', 'year_to']],
+  [/(?<!\p{L})(?:р[іо]к|год(?!и[нт])|л[іе]т(?!\p{L})|вік(?!н)|возраст|(?:по|не)?(?:нов|стар|св[іе]ж|моло[дж]))/iu, ['year_from', 'year_to']],
   [/(?<!\p{L})(?:пробіг|пробег|к[іи]лометраж|накат|намот)/iu, ['mileage_to']],
 ];
 const AMOUNT = /десят|дц[ая]т|сорок|(?<!\p{L})т[иы][сщ]|млн|мільйон|миллион|\d\s?[кk](?!\p{L})/iu; // «до двадцяти», «до мільйона», «9к»
@@ -60,8 +60,7 @@ export function notAsked(changes, current, { userText, userTexts, question = '' 
   const wanted = limitsIn(userText, [changes.model, current.model]);
   const discussed = namesCar ? wanted : [...wanted, ...limitWords(question)];
   const texts = userTexts.toSpliced(-1, 0, question);
-  const named = texts.flatMap(numbersIn); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
-  const isNamed = (value) => named.some((number) => number === value || number * 1000 === value);
+  const isNamed = (value) => texts.some((text) => namesNumber(text, value)); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
   const ignored = LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !discussed.includes(key) && !isNamed(changes[key]));
   return wanted.length && !namesCar && !GOES_BACK.test(userText) && isLeftBehind(changes, current, texts) ? [...ignored, 'brand', 'model'] : ignored;
 }
@@ -81,6 +80,7 @@ const numbersIn = (text) =>
   [text, text.replace(/(\d)[\s\u00a0.,](?=\d{3}(?!\d))/g, '$1')]
     .flatMap((variant) => variant.match(/\d+(?:[.,]\d+)?/g) ?? [])
     .map((number) => Number(number.replace(',', '.')));
+export const namesNumber = (text, value) => numbersIn(text).some((number) => number === value || number * 1000 === value);
 
 // Об'єднує збережені фільтри зі змінами від моделі. Модель передає лише те, що змінилося:
 //  - відсутнє поле лишається як було (рік і бюджет переживають зміну марки);
