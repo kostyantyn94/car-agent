@@ -72,7 +72,8 @@ export function notAsked(changes, clear, current, { userText, userTexts, questio
   const isNamed = (value) => texts.some((text) => namesNumber(text, value)); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
   const changed = LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !canChange.includes(key) && !isNamed(changes[key]));
   // «А тепер Audi A6» решти умов не скасовує. Якщо ж авто не названо («можеш прибрати обмеження?»), скасуванню довіряємо.
-  const startsOver = START_OVER.test(userText);
+  // «Прибери все» — усі умови, а «прибери обмеження по пробігу» — лише цю.
+  const startsOver = START_OVER.test(CANCELLED.reduce((rest, { pattern }) => rest.replace(pattern, ''), userText));
   const cancelled = !namesCar || startsOver ? [] : CONDITIONS.filter((key) => clear.includes(key) && current[key] && !discussed.includes(key));
   const isOldCar = !namesCar && !startsOver && !GOES_BACK.test(userText) && isLeftBehind(changes, current, texts);
   return [...new Set([...changed, ...cancelled, ...(isOldCar ? ['brand', 'model'] : [])])];

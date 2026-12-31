@@ -83,6 +83,9 @@ test('умову, про яку не йшлося, модель не скасо�
   for (const text of ['Прибрати все й показати Audi A6', 'Відміни умови, цікавить Audi A6', 'Можешь убрать всё? Audi A6', 'Audi A6, вартість не важлива']) {
     assert.deepEqual(kept(text, { ...audi, clear: ['price_to'] }), [], text);
   }
+  for (const [text, clear, refused] of [
+    ['А тепер Audi A6, прибери обмеження по пробігу', ['price_to', 'mileage_to'], ['price_to']], ['Почнімо заново: Audi A6, бюджет не важливий', all, []],
+  ]) assert.deepEqual(kept(text, { ...audi, clear }), refused, text);
 });
 
 test('«так» і «можна» читаємо разом із запитанням агента', () => {
