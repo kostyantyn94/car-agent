@@ -189,7 +189,7 @@ const handlers = {
     if (!turn.userPhones.includes(phone)) throw new ToolError('phone_not_from_user', 'Користувач не називав цього номера. Попроси його телефон.');
 
     let status = turn.confirmed ? 'created' : 'confirm';
-    if (turn.requests.some((r) => r.car_id === car.id && r.phone === phone)) status = 'exists';
+    if (turn.requests.some((r) => r.car.id === car.id && r.phone === phone)) status = 'exists';
     if (car.status !== 'active') status = 'sold';
     turn.booking = { status, car, phone };
     return { status, car_id: car.id, phone };

@@ -7,7 +7,7 @@ import { bookingText, carLine, comparison, describeSearch, summaryLine } from '.
 // список авто, їхні характеристики, умови пошуку, усе про заявку.
 // contextText — те, що модель побачить в історії. Список туди не входить: він є в стані діалогу,
 // а побачивши його в історії, модель починає друкувати такі списки сама.
-export function composeAnswer({ userText, list, details: opened, summaries, booking, lastSearch }, modelText = '') {
+export function composeAnswer({ userText, list, details: opened, summaries, booking, lastSearch, lastCars, requests }, modelText = '') {
   const details = onlyAsked(opened, userText, lastSearch?.ids ?? []);
   // Слабка модель часто повторює пошук, перш ніж відкрити авто. Список, який користувач уже бачить, вдруге не показуємо.
   const isRepeated = list && isDeepStrictEqual(list.cars.map((car) => car.id), lastSearch?.ids);
@@ -24,10 +24,14 @@ export function composeAnswer({ userText, list, details: opened, summaries, book
   const facts = [...listFacts, ...(details.length ? [detailFacts(details)] : []), ...(summaries.length ? [summaryFacts(summaries)] : [])];
   // Зайві авто прибрали: у тексті моделі могло бути й про них.
   const comment = details.length < opened.length ? '' : commentFor(modelText, { shown, facts, isOnlyList: facts.length === listFacts.length });
+  const text = [comment, ...facts].filter(Boolean).join('\n\n');
+  // «Щоб записати вас на BMW X5 (id 102), напишіть телефон»: відповідь про це авто, хоча інструментів не було.
+  const isNamed = (car) => new RegExp(`id\\W{0,2}${car.id}(?!\\d)`, 'i').test(text);
+  const named = facts.length ? [] : [...lastCars, ...requests.map((request) => request.car)].filter(isNamed);
   return {
-    text: [comment, ...facts].filter(Boolean).join('\n\n'),
+    text,
     contextText: [comment || facts.join('\n\n'), shown?.advice].filter(Boolean).join(' '),
-    cars: unique([...listCars, ...details]),
+    cars: unique([...listCars, ...details, ...named]),
   };
 }
 

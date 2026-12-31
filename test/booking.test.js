@@ -205,6 +205,7 @@ test('модель сама каже «заявку створено» або п
     llm.script(forever(say('Заявку на третій створено!')));
     const res = await chat.send('І на третій теж');
     assert.match(res.body.message.text, /^Створені заявки:\n• BMW X5, 2013 \(id 101\), телефон \+380501234567/);
+    assert.deepEqual(ids(res), [101]); // у cars те саме авто, що й у тексті
   }
   const stubborn = await app.newChat();
   llm.script(forever(say('Ви записані на огляд.')));
@@ -236,6 +237,24 @@ test('модель сама каже «заявку створено» або п
   const honest = await app.newChat();
   llm.script(say('Щоб записати вас на огляд BMW X5, напишіть номер телефону. Заявку ще не створено.'));
   assert.match((await honest.send('Запиши на 101')).body.message.text, /^Щоб записати вас/);
+});
+
+test('авто, яке відповідь називає без інструмента, теж є в cars', async () => {
+  const chat = await app.newChat();
+  llm.script(call(['search_cars', { brand: 'BMW', model: 'X5', price_to: 20000 }]), say('Є чотири BMW X5.'));
+  await chat.send('Знайди BMW X5 до 20 тисяч');
+  llm.script(forever(say('Щоб записати вас на огляд BMW X5 (id 102), напишіть номер телефону.')));
+  assert.deepEqual(ids(await chat.send('Запиши мене на огляд першого')), [102]);
+
+  // Про створену заявку модель знає зі стану діалогу. Це дані з бази, а не вигадка.
+  const { chat: booked } = await chatWithPending();
+  await booked.send('Так, підтверджую');
+  llm.script(forever(say(`У вас є заявка на огляд BMW X5 2013 року (id 101), телефон ${PHONE}.`)));
+  const res = await booked.send('На яке авто я записаний?');
+  assert.match(res.body.message.text, /^У вас є заявка на огляд BMW X5 2013 року/);
+  assert.deepEqual(ids(res), [101]);
+  llm.script(say('Марка, модель чи бюджет?'));
+  assert.deepEqual(ids(await booked.send('Хочу ще одне')), []);
 });
 
 test('пошук і заявка в одному повідомленні: користувач бачить видачу, на яку далі посилатиметься', async () => {

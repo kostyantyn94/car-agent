@@ -89,6 +89,6 @@ export const bookingText = {
 // Що насправді відбувається із заявками. Показуємо замість тексту моделі, якщо вона про це вигадує.
 export function bookingStatus({ requests }) {
   if (!requests.length) return 'Заявку ще не створено. Напишіть, яке авто з видачі вас цікавить, і ваш номер телефону.';
-  const list = requests.map((r) => `• ${carName(r)} (id ${r.car_id}), телефон ${r.phone}`).join('\n');
+  const list = requests.map((r) => `• ${carName(r.car)} (id ${r.car.id}), телефон ${r.phone}`).join('\n');
   return `Створені заявки:\n${list}\nЗмінити чи скасувати їх тут не можна. Щоб записатися на інше авто, назвіть його.`;
 }

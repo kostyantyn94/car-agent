@@ -87,7 +87,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       [id, historyMessages],
     ),
     pool.query(
-      `SELECT r.car_id, r.phone, c.brand, c.model, c.year FROM viewing_requests r JOIN cars c ON c.id = r.car_id
+      `SELECT c.id, c.brand, c.model, c.year, c.price_usd, r.phone FROM viewing_requests r JOIN cars c ON c.id = r.car_id
        WHERE r.conversation_id = $1 ORDER BY r.created_at`,
       [id],
     ),
@@ -109,10 +109,10 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       lastCars,
       pending,
       confirmed: Boolean(wasAsked) && isConfirmation(text, pending),
-      requests: requests.rows,
+      requests: requests.rows.map(({ phone, ...car }) => ({ car, phone })),
       userTexts, // що писав користувач за весь діалог: щоб модель не змінила фільтр сама
       question: questionsIn(lastAnswer?.text ?? ''), // на що він міг відповісти словами «так» чи «можна»
-      userPhones: userTexts.flatMap(phonesIn), // і не вигадала номер
+      userPhones: userTexts.flatMap(phonesIn), // його телефони: щоб модель не вигадала номер
       // Що зробили інструменти в цьому повідомленні:
       list: null, // пошук: { cars, total, uncertain, filters, sort, page, first, advice }
       details: [], // авто, дані яких запитала модель

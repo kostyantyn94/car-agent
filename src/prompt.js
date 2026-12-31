@@ -38,7 +38,7 @@ export function describeState({ userText, filters, lastSearch, lastCars, pending
   } else {
     lines.push('ОСТАННЯ ВИДАЧА: ще не було');
   }
-  for (const r of requests) lines.push(`Створена заявка: car_id=${r.car_id} (${carName(r)}), phone=${r.phone}`);
+  for (const r of requests) lines.push(`Створена заявка: car_id=${r.car.id} (${carName(r.car)}), phone=${r.phone}`);
   if (pending) lines.push(`Заявка чекає підтвердження: car_id=${pending.car.id} (${carName(pending.car)}), phone=${pending.phone}`);
   return lines.join('\n');
 }

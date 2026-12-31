@@ -50,7 +50,7 @@ test('модель звітує про заявку або сама просит
   ]) assert.equal(claimsBooking(text, nothing), false, text);
 
   // Створену заявку сервіс не змінює і не скасовує.
-  const created = { ...nothing, requests: [{ car_id: 101 }] };
+  const created = { ...nothing, requests: [{ car: { id: 101 } }] };
   for (const text of ['Заявку скасовано.', 'Змінив номер телефону в заявці.', 'Огляд перенесено на суботу.', 'Вашу заявку видалено.', 'Добре, скасовую заявку.', 'Добре, замінив авто в заявці.']) assert.equal(claimsBooking(text, created), true, text);
   for (const text of ['Скасувати заявку я не можу.', 'Заявку не змінено.', 'Відмінно, гарного огляду!', 'Відмінна машина, приємного огляду!']) assert.equal(claimsBooking(text, created), false, text);
 });

@@ -35,9 +35,9 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
     };
   }
 
-  // Факти — лише з інструментів цього ходу та фільтрів. Минулі відповіді й слова користувача не рахуються:
+  // Факти — лише з інструментів цього ходу, фільтрів і створених заявок. Минулі відповіді й слова користувача не рахуються:
   // по пам'яті модель плутає дані, а на «правда, що пробіг 90 000?» просто погоджується.
-  const sources = [JSON.stringify(turn.filters), ...toolCalls.map((call) => JSON.stringify(call.result))];
+  const sources = [turn.filters, turn.requests, ...toolCalls.map((call) => call.result)].map((source) => JSON.stringify(source));
   const unknown = unknownNumbers(text, sources, turn.details.length ? turn.details : turn.list?.cars);
   const hasResults = toolCalls.some(({ result }) => !NOT_RUN.test(result.error?.code));
   const claim = hasResults ? null : claimWithoutTool(text, firstTry && turn.lastCars.length > 0);
