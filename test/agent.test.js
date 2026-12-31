@@ -76,8 +76,11 @@ test('бюджет і марку змінює користувач, а не мо
 
   llm.script(call(['search_cars', { brand: 'Mazda', model: '6', price_to: 13899 }]), say('Ось Mazda 6.')); // «ок» і число в назві — не дозвіл
   assert.deepEqual((await chat.send('Ок, покажи Mazda 6')).body.filters, { brand: 'mazda', model: '6', price_to: 20000 });
-  llm.script(call(['search_cars', { brand: 'Audi', model: 'A6' }]), say('Ось Audi A6.'));
-  await chat.send('Давай знову Audi A6');
+  llm.script(call(['search_cars', { brand: 'Audi', model: 'A6', clear_filters: ['brand', 'model', 'price_to'] }]), say('Ось Audi A6.')); // скасувала бюджет сама
+  assert.deepEqual((await chat.send('Давай знову Audi A6')).body.filters, { brand: 'audi', model: 'a6', price_to: 20000 });
+  llm.script(call(['search_cars', { ...X5, clear_filters: ['all'] }]), say('Ось міста.')); // повернулася до X5 і нічого не скасувала
+  assert.deepEqual((await chat.send('У яких містах вони продаються?')).body.filters, { brand: 'audi', model: 'a6', price_to: 20000 });
+  assert.deepEqual((await chat.steps()).filter((s) => s.type === 'tool').at(-1).output.notes, ['brand, model не застосовано: користувач цього не просив']);
 
   llm.script(call(['search_cars', { ...X5, price_to: 15000 }]), say('Ось що є до 15 тисяч.')); // повернулася до X5
   assert.deepEqual((await chat.send('Зроби бюджет до 15 тисяч')).body.filters, { brand: 'audi', model: 'a6', price_to: 15000 });

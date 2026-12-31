@@ -117,12 +117,13 @@ const forModel = (car) => ({
 // turn — робочий стан одного повідомлення. Інструменти змінюють лише його,
 // а в базу він потрапляє однією транзакцією, коли відповідь готова.
 const handlers = {
-  async search_cars({ clear_filters: clear = [], sort: newSort, show_more: showMore, ...args }, turn, cars) {
+  async search_cars({ clear_filters: toClear = [], sort: newSort, show_more: showMore, ...args }, turn, cars) {
     const changes = { ...args, ...splitName(args) };
+    const clear = toClear.includes('all') ? FILTER_KEYS.filter((key) => !changes[key]) : toClear; // «почнімо заново, BMW»: марка лишається
     // Що користувач скасував словами, те скасовано, хай там що передала модель. Але «ціна не важлива, аби до 30 тисяч» — нова межа.
     const isNewLimit = (key) => changes[key] !== turn.filters[key] && namesNumber(turn.userText, changes[key]);
     const cancelled = cancelledByUser(turn.userText).filter((key) => !isNewLimit(key));
-    const ignored = notAsked(changes, turn.filters, turn);
+    const ignored = notAsked(changes, clear, turn.filters, turn);
     for (const key of [...cancelled, ...ignored]) delete changes[key];
     // «А тепер A6» після BMW: LLM не передає марку або лишає попередню, хоча A6 є тільки в Audi.
     // Марку, яку користувач назвав сам, не чіпаємо.
@@ -132,16 +133,16 @@ const handlers = {
     }
     // «Покажи всі BMW» після X5: користувач назвав марку без моделі. Якщо марку просто повторила LLM, модель лишається.
     if (changes.brand && !changes.model && mentions(turn.userText, changes)) cancelled.push('model');
-    const { filters, notes } = mergeFilters(turn.filters, changes, [...clear, ...cancelled]);
+    const { filters, notes } = mergeFilters(turn.filters, changes, [...clear.filter((key) => !ignored.includes(key)), ...cancelled]);
     if (ignored.length) notes.push(`${ignored.join(', ')} не застосовано: користувач цього не просив`);
-    // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову.
+    // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову чи назване ним число.
     // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.
-    if (turn.list && Object.entries(turn.filters).some(([key, value]) => filters[key] !== value)) {
+    if (turn.list && Object.entries(turn.filters).some(([key, value]) => filters[key] !== value && !namesNumber(turn.userText, filters[key]))) {
       throw new ToolError('search_already_done', 'Пошук за цим повідомленням уже виконано, не змінюй його умов. Відповідай за результатом або запитай користувача, що змінити. Дві моделі порівнює get_model_summary.');
     }
 
     const last = turn.lastSearch;
-    const sort = newSort ?? turn.list?.sort ?? (clear.includes('all') ? null : last?.sort) ?? 'newest';
+    const sort = newSort ?? turn.list?.sort ?? (toClear.includes('all') ? null : last?.sort) ?? 'newest';
     // Рахуємо від сторінки, яку бачив користувач: повторний виклик не перегорне її двічі.
     const isNextPage = showMore && last && sort === last.sort && isDeepStrictEqual(filters, last.filters);
     const page = isNextPage ? last.page + 1 : 1;
