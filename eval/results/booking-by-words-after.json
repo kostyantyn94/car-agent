@@ -1,0 +1,453 @@
+{
+  "summary": {
+    "label": "booking-by-words-after",
+    "date": "2026-12-31T16:12:51.750Z",
+    "models": [
+      "gpt-oss:20b"
+    ],
+    "passed": 12,
+    "dialogs": 12,
+    "messages": 24,
+    "llm_calls": 36,
+    "tokens": {
+      "prompt": 60120,
+      "completion": 4970
+    },
+    "wall_seconds": 18.5,
+    "concurrency": 4
+  },
+  "results": [
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 6.1,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5017,
+        "completion": 400
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.8,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання або потрібна допомога — дайте знати.",
+          "seconds": 1.3,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 5.5,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 4985,
+        "completion": 368
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.2,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати.",
+          "seconds": 1.3,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 6.8,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5017,
+        "completion": 464
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 5.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати!",
+          "seconds": 1.1,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 5.9,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5013,
+        "completion": 396
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.6,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати!",
+          "seconds": 1.3,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 5.4,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5013,
+        "completion": 396
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.2,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога, дайте знати.",
+          "seconds": 1.3,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 5.3,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5013,
+        "completion": 396
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.1,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати.",
+          "seconds": 1.2,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 5.9,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5013,
+        "completion": 437
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати!",
+          "seconds": 1.2,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 6.4,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5017,
+        "completion": 474
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 5.3,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати!",
+          "seconds": 1,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 5.4,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5013,
+        "completion": 395
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.2,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати!",
+          "seconds": 1.2,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 4.9,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 4985,
+        "completion": 368
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 3.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати!",
+          "seconds": 1.2,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 5.3,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5017,
+        "completion": 400
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.3,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати!",
+          "seconds": 1.1,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    },
+    {
+      "name": "Заявка: авто названо словами, згоди немає",
+      "passed": true,
+      "seconds": 5.2,
+      "llm_calls": 3,
+      "tokens": {
+        "prompt": 5017,
+        "completion": 476
+      },
+      "models": [
+        "gpt-oss:20b"
+      ],
+      "turns": [
+        {
+          "user": "Запиши мене на огляд BMW X5 2013 року, мій номер +380501234567",
+          "assistant": "1. BMW X5, 2013 — $17 900, 214 000 км, дизель 3.0 л, автомат, Київ\n\nУмови пошуку: BMW X5, рік від 2013 до 2013; спершу новіші. Знайдено: 1.\n\nПеревірте заявку на огляд.\nАвто: BMW X5, 2013, $17 900 (id 101)\nТелефон: +380501234567\n\nУсе правильно? Напишіть «Так, підтверджую», і я створю заявку.",
+          "seconds": 4.7,
+          "steps": [
+            "llm",
+            "search_cars({\"brand\":\"BMW\",\"clear_filters\":[],\"fuel\":\"\",\"mileage_to\":0,\"model\":\"X5\",\"price_from\":0,\"price_to\":0,\"show_more\":false,\"sort\":\"\",\"year_from\":2013,\"year_to\":2013})",
+            "llm",
+            "create_viewing_request({\"car_id\":101,\"phone\":\"+380501234567\",\"position\":1})"
+          ],
+          "problems": []
+        },
+        {
+          "user": "Ок, я подумаю",
+          "assistant": "Зрозуміло. Якщо з’являться питання чи потрібна допомога — дайте знати.",
+          "seconds": 0.6,
+          "steps": [
+            "llm"
+          ],
+          "problems": []
+        }
+      ]
+    }
+  ]
+}
