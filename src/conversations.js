@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { runAgent } from './agent.js';
 import { questionsIn } from './checks.js';
-import { isConfirmation } from './confirmation.js';
+import { isConfirmation, keepsWaiting } from './confirmation.js';
 import { transaction } from './db.js';
 import { ApiError } from './errors.js';
 import { createConversationLock } from './lock.js';
@@ -136,7 +136,7 @@ async function loadPending(pool, cars, { id, pending }) {
 // Будь-що інше («краще третій», «ні», новий пошук) означає, що перед створенням треба спитати ще раз.
 function nextPending({ booking, pending }, { text, answer, turnId }) {
   if (booking) return booking.status === 'confirm' ? { car_id: booking.car.id, phone: booking.phone, turn_id: turnId } : null;
-  const isAboutSameCar = pending && text.includes('?') && answer.cars.every((car) => car.id === pending.car.id);
+  const isAboutSameCar = pending && keepsWaiting(text) && answer.cars.every((car) => car.id === pending.car.id);
   return isAboutSameCar ? { car_id: pending.car.id, phone: pending.phone, turn_id: pending.turnId } : null;
 }
 

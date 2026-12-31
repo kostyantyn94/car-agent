@@ -218,10 +218,20 @@ test('модель сама каже «заявку створено» або п
 
   // Код перепитав сам, отже заявка й далі чекає: наступне «так» її створює.
   const { chat } = await chatWithPending();
-  llm.script(forever(say('Домовилися, вас записано на суботу.')));
-  assert.match((await chat.send('Так, тільки в суботу')).body.message.text, /^Перевірте заявку[\s\S]*id 101/);
+  llm.script(forever(say('Ваш запит підтверджено, чекаємо після 18:00.')));
+  assert.match((await chat.send('Так, підтверджую, тільки після 18:00')).body.message.text, /^Перевірте заявку[\s\S]*id 101/);
   await chat.send('Так');
   assert.equal((await chat.requests()).length, 1);
+
+  // Після відмови код не перепитує, і випадкове «ок» нічого не створює.
+  for (const refusal of ['Ні, я передумав', 'Не підтверджую']) {
+    const refused = (await chatWithPending()).chat;
+    llm.script(forever(say('Заявку створено!')));
+    assert.match((await refused.send(refusal)).body.message.text, /^Заявку ще не створено/, refusal);
+    llm.script(say('Звертайтеся.'));
+    await refused.send('Ок');
+    assert.deepEqual(await refused.requests(), [], refusal);
+  }
 
   const honest = await app.newChat();
   llm.script(say('Щоб записати вас на огляд BMW X5, напишіть номер телефону. Заявку ще не створено.'));

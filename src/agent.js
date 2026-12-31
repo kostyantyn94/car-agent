@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { composeAnswer } from './answer.js';
 import { findProblem } from './checks.js';
+import { keepsWaiting } from './confirmation.js';
 import { MalformedResponse } from './llm.js';
 import { buildMessages, describeState } from './prompt.js';
 import { runTool, toolDefinitions } from './tools.js';
@@ -67,8 +68,8 @@ export async function runAgent({ llm, cars, trace, turn, history, maxSteps, dead
   // Модель не впоралася. Віддаємо те, що вже зібрали інструменти, або чесне пояснення.
   await trace.guard('gave_up', { badAnswers, maxSteps });
   if (turn.list || turn.details.length || turn.summaries.length) return composeAnswer(turn);
-  // Код сам перепитує про заявку, тому вона й далі чекає на згоду.
-  if (problem?.code === 'booking_without_tool' && turn.pending) turn.booking = { status: 'confirm', car: turn.pending.car, phone: turn.pending.phone };
+  // Про заявку, яка ще чекає, код перепитує сам. Але не після «ні, передумав».
+  if (problem?.code === 'booking_without_tool' && turn.pending && keepsWaiting(turn.userText)) turn.booking = { status: 'confirm', car: turn.pending.car, phone: turn.pending.phone };
   return composeAnswer(turn, problem?.fallback);
 }
 
