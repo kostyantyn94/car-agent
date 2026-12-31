@@ -49,7 +49,7 @@ curl -s -X POST localhost:3000/conversations/$ID/messages \
 ### Тести та eval
 
 ```bash
-docker compose run --rm test          # тести без справжньої моделі
+docker compose run --rm --build test  # тести без справжньої моделі; --build потрібен, щоб узяти змінений код
 docker compose exec app npm run eval  # 31 діалог зі справжньою моделлю, одна-дві хвилини
 ```
 
