@@ -1,5 +1,6 @@
+import { startsWithYes } from './confirmation.js';
 import { ToolError } from './errors.js';
-import { brandKey, mentions, modelName } from './normalize.js';
+import { brandKey, mentions, modelName, PHONE_LIKE } from './normalize.js';
 
 export const FILTER_KEYS = ['brand', 'model', 'year_from', 'year_to', 'price_from', 'price_to', 'mileage_to', 'fuel'];
 
@@ -29,29 +30,39 @@ const CANCELLED = FILTER_WORDS.map(([word, keys]) => ({
 export const cancelledByUser = (text) => CANCELLED.filter(({ pattern }) => pattern.test(text)).flatMap(({ keys }) => keys);
 
 // Фільтри змінює користувач, а не модель. Вона інколи бере бюджет з показаного списку або повертається до авто,
-// про яке вже не йдеться. Тому повідомлення про марку не змінює меж, а повідомлення про межі не змінює марки.
+// про яке вже не йдеться. Тому нову межу приймаємо, лише якщо користувач назвав це число або говорить саме про неї
+// («дешевше», «не старше 10 років»), а повідомлення про межі не змінює марки.
 const LIMITS = ['year_from', 'year_to', 'price_from', 'price_to', 'mileage_to'];
-const ABOUT_LIMITS = new RegExp(
-  [
-    '(?<![\\p{L}\\d-])\\d', // число окремо, а не в назві: «до 20», але не «A6» і не «CX-5»
-    'тисяч|десят|дцят|сорок',
-    '(?<!най)(?:дешев|дорож|нов|стар|свіж)|дорог|бюджет|цін|цен|р[іо]к|год|пробіг|пробег',
-  ].join('|'), 'iu',
-);
-const AGREES = /^[^\p{L}]*(?:так|да|ок|добре|давай|гаразд|згод\p{L}*|звісно)(?!\p{L})/iu;
+const LIMIT_WORDS = [
+  [/(?<!\p{L})(?:бюджет|цін|цен(?!т)|(?:по|не)?(?:дешев|дорог|дорож(?:ч|е(?!й))))/iu, ['price_from', 'price_to']],
+  [/(?<!\p{L})(?:р[іо]к|год|(?:по|не)?(?:нов|стар|св[іе]ж))/iu, ['year_from', 'year_to']],
+  [/(?<!\p{L})(?:пробіг|пробег)/iu, ['mileage_to']],
+  [/т[иы]сяч|десят|дц[ая]т|сорок|(?<!\p{L})(?:збільш|зменш|підн|послаб|розшир)/iu, LIMITS], // число словами, «розшир пошук»
+];
+
+// Межі, про які йдеться в повідомленні. Число може бути будь-якою з них, якщо це не телефон, не назва авто
+// («Porsche 911») і не одна цифра («Mazda 6», «порівняй 1 і 3», «2.0 дизель»).
+function limitsIn(text, models) {
+  const inNames = models.flatMap((model) => numbersIn(model ?? ''));
+  const numbers = text.replace(PHONE_LIKE, ' ').match(/(?<![\p{L}\d.,-])\d{2,}/gu) ?? [];
+  if (numbers.some((number) => !inNames.includes(Number(number)))) return LIMITS;
+  return LIMIT_WORDS.filter(([words]) => words.test(text)).flatMap(([, keys]) => keys);
+}
 
 // Повертає поля, які модель змінила без прохання користувача.
 export function notAsked(changes, current, { userText, userTexts }) {
-  if (AGREES.test(userText)) return []; // погодився на пропозицію агента, а в ній могли бути й сума, і марка
-  if (ABOUT_LIMITS.test(userText)) return isLeftBehind(changes, current, { userText, userTexts }) ? ['brand', 'model'] : [];
+  const namesCar = mentions(userText, { brand: changes.brand }) || mentions(userText, { model: changes.model });
+  if (startsWithYes(userText) && !namesCar) return []; // погодився на пропозицію агента, а в ній могли бути й сума, і марка
+
+  const discussed = limitsIn(userText, [changes.model, current.model]);
   const named = userTexts.flatMap(numbersIn); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
   const isNamed = (value) => named.some((number) => number === value || number * 1000 === value);
-  return LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !isNamed(changes[key]));
+  const ignored = LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !discussed.includes(key) && !isNamed(changes[key]));
+  return discussed.length && !namesCar && isLeftBehind(changes, current, userTexts) ? [...ignored, 'brand', 'model'] : ignored;
 }
 
 // BMW X5 → «А тепер Audi A6» → «Зроби бюджет до 15 тисяч»: про X5 говорили раніше, ніж про A6, а зараз не згадали.
-function isLeftBehind({ brand, model }, current, { userText, userTexts }) {
-  if (mentions(userText, { brand }) || mentions(userText, { model })) return false;
+function isLeftBehind({ brand, model }, current, userTexts) {
   const lastMention = (car) => userTexts.findLastIndex((text) => mentions(text, car));
   const isSameBrand = !brand || brandKey(brand) === current.brand;
   const asked = lastMention({ brand, model: model ?? (isSameBrand ? current.model : undefined) });

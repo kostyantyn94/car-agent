@@ -13,29 +13,48 @@ test('X5 до 20000 → Audi A6 → бюджет 15000', () => {
   assert.deepEqual(merge(second, { price_to: 15000 }), { brand: 'audi', model: 'a6', price_to: 15000 });
 });
 
-test('повідомлення про марку не змінює меж', () => {
-  const ignored = (userText, changes, earlier = 'Знайди BMW X5 до 20 тисяч') => notAsked(changes, x5, { userText, userTexts: [earlier, userText] });
+const ignored = (userText, changes, earlier = 'Знайди BMW X5 до 20 тисяч') => notAsked(changes, x5, { userText, userTexts: [earlier, userText] });
 
-  for (const text of ['А тепер Audi A6', 'Покажи Mazda CX-5', 'Який з них найдешевший?', 'У яких містах вони продаються?', 'Тоді що порадиш?', 'А дизельні є?']) {
-    assert.deepEqual(ignored(text, { price_to: 13899, year_from: 2012, fuel: 'diesel' }), ['year_from', 'price_to'], text);
-    assert.deepEqual(ignored(text, { price_to: 20000 }), [], text); // повторила діюче значення
-  }
-  for (const text of [
-    'Дай щось дешевше', 'Це дорого', 'Близько 14000', 'До 13,9 тис.', 'X5 до13899', 'до чотирнадцяти тисяч', 'Збільш бюджет', 'Так, давай', 'Не старше 10 років',
+test('повідомлення не про межі їх не змінює, що б не передала модель', () => {
+  for (const [text, brand, model] of [
+    ['А тепер Audi A6', 'Audi', 'A6'], ['Покажи Mazda CX-5', 'Mazda'], ['Який з них найдешевший?'], ['У яких містах вони продаються?'], ['Тоді що порадиш?'], ['А дизельні є?'],
+    ['Давай тепер Audi A6', 'Audi', 'A6'], ['Ок, покажи Audi A6', 'Audi', 'A6'], ['Добре, а шкода октавія?', 'Skoda', 'Octavia'], // не згода, а новий запит
+    ['Покажи знову Audi A6', 'Audi', 'A6'], ['Що є сьогодні?'], ['Наступний крок?'], ['Audi A6 у центрі Києва', 'Audi', 'A6'], ['Оціни Audi A6', 'Audi', 'A6'], // «знову», а не «нове»
+    ['А тепер Mazda 6', 'Mazda', '6'], ['Tesla Model 3', 'Tesla', 'Model 3'], ['Порше 911', 'Porsche', '911'], ['Mercedes C 200', 'Mercedes', 'C200'], // число в назві
+    ['Порівняй 1 і 3'], ['Audi A6 2.0 дизель', 'Audi', 'A6'], ['Запиши на Audi A6, мій номер 0501234567', 'Audi', 'A6'],
   ]) {
-    assert.deepEqual(ignored(text, { price_to: 13899 }), [], text);
+    const changes = { ...(brand && { brand }), ...(model && { model }), fuel: 'diesel' };
+    assert.deepEqual(ignored(text, { ...changes, price_to: 13899, year_from: 2012 }), ['year_from', 'price_to'], text);
+    assert.deepEqual(ignored(text, { ...changes, price_to: 20000 }), [], text); // повторила діюче значення
   }
+});
+
+test('межу, про яку йдеться, модель може визначити сама', () => {
+  for (const text of [
+    'Дай щось дешевше', 'Щось подешевше', 'Покажи недорогі', 'Это дорого', 'Збільш бюджет', 'Близько 14000', 'Audi A6 близько 14000', 'До 13,9 тис.', 'X5 до13899',
+    'до чотирнадцяти тисяч', 'до пятнадцати тысяч', 'Не старше 10 років', 'Розшир пошук', 'Послаб умови', 'Підніми трохи',
+    'Так, давай', 'Давайте', 'Окей', 'Ага', 'Хорошо', '+', // погодився на пропозицію агента
+  ]) assert.deepEqual(ignored(text, { brand: 'Audi', model: 'A6', price_to: 13899 }), [], text);
+
+  // Слово дозволяє змінити лише свою межу.
+  const all = { price_to: 13899, year_from: 2012, mileage_to: 90000 };
+  for (const [text, rejected] of [
+    ['Дай щось дешевше', ['year_from', 'mileage_to']], ['Поновіше є?', ['price_to', 'mileage_to']], ['З меншим пробігом', ['year_from', 'price_to']],
+    ['Новіше й дешевше', ['mileage_to']], ['Новий пошук: Audi A6', ['price_to', 'mileage_to']],
+  ]) assert.deepEqual(ignored(text, all), rejected, text);
+
+  // Суму назвали раніше.
   for (const earlier of ['Авто до 13 899 доларів', 'Маю 13.899$', 'до 13,899к']) assert.deepEqual(ignored('Audi A6', { price_to: 13899 }, earlier), [], earlier);
 });
 
 test('повідомлення про межі не повертає авто, від якого користувач уже пішов', () => {
-  const ignored = (texts, changes, current = { brand: 'audi', model: 'a6' }) => notAsked(changes, current, { userText: texts.at(-1), userTexts: texts });
+  const rejected = (texts, changes, current = { brand: 'audi', model: 'a6' }) => notAsked(changes, current, { userText: texts.at(-1), userTexts: texts });
   const car = { brand: 'BMW', model: 'X5' };
 
-  assert.deepEqual(ignored(['Знайди БМВ х5', 'А тепер Audi A6', 'Зроби бюджет до 15 тисяч'], car), ['brand', 'model']);
-  assert.deepEqual(ignored(['X5', 'А тепер 520d', 'до 15 тисяч'], car, { brand: 'bmw', model: '520' }), ['brand', 'model']);
-  assert.deepEqual(ignored(['BMW X5', 'Покажи всі BMW', 'до 15 тисяч'], car, { brand: 'bmw' }), ['brand', 'model']);
-  for (const same of [{}, { brand: 'Audi' }, { model: 'A6' }]) assert.deepEqual(ignored(['Audi', 'А тепер A6', 'до 15 тисяч'], same), []); // нічого не змінила
+  assert.deepEqual(rejected(['Знайди БМВ х5', 'А тепер Audi A6', 'Зроби бюджет до 15 тисяч'], car), ['brand', 'model']);
+  assert.deepEqual(rejected(['X5', 'А тепер 520d', 'до 15 тисяч'], car, { brand: 'bmw', model: '520' }), ['brand', 'model']);
+  assert.deepEqual(rejected(['BMW X5', 'Покажи всі BMW', 'до 15 тисяч'], car, { brand: 'bmw' }), ['brand', 'model']);
+  for (const same of [{}, { brand: 'Audi' }, { model: 'A6' }]) assert.deepEqual(rejected(['Audi', 'А тепер A6', 'до 15 тисяч'], same), []); // нічого не змінила
   for (const texts of [
     ['BMW X5', 'А тепер Audi A6', 'А X5 до 15 тисяч є?'], // назвав зараз
     ['BMW X5', 'А тепер Audi A6', 'А BMW до 15 тисяч?'],
@@ -43,9 +62,9 @@ test('повідомлення про межі не повертає авто, �
     ['BMW X5', 'А тепер Audi A6', 'Так, до 15 тисяч'], // погодився на пропозицію
     ['BMW X5', 'А тепер Audi A6', 'Повернись до першого пошуку'],
     ['Audi A6', 'бєха до 15 тисяч'], // такого слова код не знає: довіряємо моделі
-  ]) assert.deepEqual(ignored(texts, car), [], texts.at(-1));
+  ]) assert.deepEqual(rejected(texts, car), [], texts.at(-1));
   const octavia = { brand: 'Skoda', model: 'Octavia' };
-  for (const text of ['А якщо октавію до 12 тисяч?', 'Шкоду до 12 тисяч']) assert.deepEqual(ignored(['Шкода Октавія', 'А тепер Audi A6', text], octavia), [], text);
+  for (const text of ['А якщо октавію до 12 тисяч?', 'Шкоду до 12 тисяч']) assert.deepEqual(rejected(['Шкода Октавія', 'А тепер Audi A6', text], octavia), [], text);
 });
 
 test('рік зберігається, коли змінюється модель', () => {
