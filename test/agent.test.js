@@ -370,6 +370,17 @@ test('одне повідомлення — один набір умов: мод
   // Спершу модель повторила пошук, який користувач уже бачить. Це ще не пошук за його новим повідомленням.
   llm.script(call(['search_cars', { brand: 'BMW', price_to: 20000 }]), call(['search_cars', { brand: 'Audi', model: 'A6' }]), say('Ось Audi A6.'));
   assert.deepEqual((await chat.send('А тепер Audi A6')).body.filters, { brand: 'audi', model: 'a6', price_to: 20000 });
+  llm.script(call(['search_cars', { model: 'A8' }]), say('Такої немає.'));
+  await chat.send('А A8 є?');
+  llm.script(call(['search_cars', { brand: 'Audi', model: 'A8' }]), call(['search_cars', { brand: 'Honda', model: 'CR-V' }]), say('Ось Honda.')); // повторила порожній пошук
+  assert.deepEqual((await chat.send('Тоді Honda CR-V')).body.filters, { brand: 'honda', model: 'cr-v', price_to: 20000 });
+  // Нові умови знайшли ті самі авто, іншого порядку чи сторінки попросили: це вже пошук, другого не буде.
+  for (const [text, args] of [['А до 20500 є?', { price_to: 20500 }], ['Спершу дешевші', { sort: 'cheapest' }], ['Покажи ще', { show_more: true }]]) {
+    const same = await chatWithResults();
+    llm.script(call(['search_cars', args]), call(['search_cars', { brand: 'Toyota', model: 'Camry' }]), say('Ось.'));
+    assert.equal((await same.send(text)).body.filters.brand, 'bmw', text);
+    assert.deepEqual(errorsOf(await same.steps()).slice(-2), [null, 'search_already_done'], text);
+  }
 });
 
 test('марка й модель в одному полі, "any" замість «не вказано»', async () => {
