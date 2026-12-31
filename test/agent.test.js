@@ -57,17 +57,32 @@ test('порівняння рахує код, переліки моделі до
 Дані з оголошення:
 • BMW X5 (F15), 2014`)); // дешевший третій, а не перший, як каже модель
 
-  // Від слів моделі нічого не лишилося. В історію йдуть показані авто з id і порівняння, але не тексти продавців.
+  // Від слів моделі нічого не лишилося. В історію йде порівняння коду, а не тексти продавців.
   llm.script(call(['get_car', { position: 1 }], ['get_car', { position: 3 }]), say('Перший має більший пробіг, але новіший.'));
   assert.match((await chat.send('Порівняй їх ще раз')).body.message.text, /^Найдешевше: BMW X5, 2012/);
   llm.script(call(['get_car', { id: 108 }], ['get_car', { id: 110 }]), say('Ось обидва.'));
   const unknown = (await chat.send('Порівняй 108 і 110')).body.message.text; // у 110 пробігу немає: переможця за пробігом теж немає
   assert.match(unknown, /\n\nНайдешевше: Audi A6, 2012 \(\$12 300\)\. Найновіше: Audi A6, 2013\.\n\n/);
-  assert.match(llm.requests[0].messages.at(-2).content, /^Показано: BMW X5 \(F15\), 2014 \(id 102\); BMW X5, 2012 \(id 103\)\. Найдешевше: BMW X5, 2012 \(\$15 400\)\. Найновіше: [^\n]*$/);
+  assert.match(llm.requests[0].messages.at(-2).content, /^Найдешевше: BMW X5, 2012 \(\$15 400\)\. Найновіше: [^\n]*$/);
 
   llm.script(call(['get_car', { id: 131 }], ['get_car', { id: 132 }]), say('Ось обидва.'));
   const doubtful = (await chat.send('Порівняй 131 і 132')).body.message.text; // 132: 62 000 км у полі, 162 000 км в описі
   assert.match(doubtful, /\n\nНайдешевше: Honda CR-V, 2016 \(\$17 300\)\.\n\n/);
+});
+
+test('«він» і «вони»: модель бачить, про які авто щойно йшлося', async () => {
+  const discussed = async (chat, text) => {
+    llm.script(say('Уточніть, будь ласка?'));
+    await chat.send(text);
+    return llm.requests[0].messages[0].content.match(/^Щойно йшлося про: (.*)$/m)?.[1];
+  };
+  assert.equal(await discussed(await app.newChat(), 'Вітаю'), undefined);
+  const chat = await chatWithResults();
+  assert.equal(await discussed(chat, 'Дякую'), undefined); // показали лише видачу, а вона в стані вже є
+  llm.script(call(['get_car', { position: 1 }], ['get_car', { id: 110 }]), say('Ось обидва.'));
+  await chat.send('Порівняй перший з Audi 110');
+  const both = 'id=102 BMW X5 (F15), 2014; id=110 Audi A6, 2012';
+  assert.deepEqual([await discussed(chat, 'У яких містах вони?'), await discussed(chat, 'Ви ще тут?')], [both, both]); // репліка без авто нічого не змінює
 });
 
 test('бюджет і марку змінює користувач, а не модель', async () => {

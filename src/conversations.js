@@ -80,7 +80,7 @@ async function findRepeated(db, { id, text, key, seenTurnId }) {
 // Збирає робочий стан ходу з бази. Джерело правди — БД, а не історія повідомлень.
 async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
   const conversation = await getConversation(pool, id);
-  const [history, requests, userMessages, lastSearch, pending] = await Promise.all([
+  const [history, requests, userMessages, { lastSearch, discussed }, pending] = await Promise.all([
     pool.query(
       `SELECT role, left(context_text, ${MAX_CONTEXT_CHARS}) AS text FROM messages
        WHERE conversation_id = $1 ORDER BY seq DESC LIMIT $2`,
@@ -92,7 +92,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       [id],
     ),
     pool.query(`SELECT text FROM messages WHERE conversation_id = $1 AND role = 'user' ORDER BY seq`, [id]),
-    loadLastSearch(pool, { id, seenTurnId }),
+    loadSeen(pool, { id, seenTurnId }),
     loadPending(pool, cars, conversation),
   ]);
 
@@ -107,6 +107,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       filters: conversation.filters,
       lastSearch,
       lastCars: await cars.getMany(lastSearch?.ids ?? []),
+      discussed, // авто з останньої відповіді, у якій вони були: на них вказують «він» і «вони»
       pending,
       confirmed: Boolean(wasAsked) && isConfirmation(text, pending),
       requests: requests.rows.map(({ phone, ...car }) => ({ car, phone })),
@@ -122,14 +123,15 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
   };
 }
 
-// Остання видача, яку користувач бачив: вона з'явилася до цього повідомлення й дійшла до нього.
-async function loadLastSearch(pool, { id, seenTurnId }) {
+// «Перший» і «він» рахуємо від того, що користувач бачив: відповідь з'явилася до цього повідомлення й дійшла до нього.
+async function loadSeen(pool, { id, seenTurnId }) {
+  const last = (value, condition) =>
+    `(SELECT ${value} FROM turns WHERE conversation_id = $1 AND id <= $2 AND delivered AND ${condition} ORDER BY id DESC LIMIT 1)`;
   const { rows } = await pool.query(
-    `SELECT last_search FROM turns WHERE conversation_id = $1 AND id <= $2 AND delivered AND last_search IS NOT NULL
-     ORDER BY id DESC LIMIT 1`,
+    `SELECT ${last('last_search', 'last_search IS NOT NULL')} AS last_search, ${last("response->'cars'", "response->'cars' <> '[]'")} AS cars`,
     [id, seenTurnId],
   );
-  return rows[0]?.last_search;
+  return { lastSearch: rows[0].last_search, discussed: rows[0].cars ?? [] };
 }
 
 async function loadPending(pool, cars, { id, pending }) {

@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isQuestion, sentences, unknownNumbers } from './checks.js';
 import { namesPosition, positionOf, wordsIn } from './normalize.js';
-import { bookingText, carLine, carName, comparison, describeSearch, summaryLine } from './render.js';
+import { bookingText, carLine, comparison, describeSearch, summaryLine } from './render.js';
 
 // Остаточна відповідь користувачу. Модель пише лише зв'язний текст, а факти додає код:
 // список авто, їхні характеристики, умови пошуку, усе про заявку.
@@ -29,11 +29,9 @@ export function composeAnswer({ userText, list, details: opened, summaries, book
   // «Щоб записати вас на BMW X5 (id 102), напишіть телефон»: відповідь про це авто, хоча інструментів не було.
   const isNamed = (car) => new RegExp(`id\\W{0,2}${car.id}(?!\\d)`, 'i').test(text);
   const named = facts.length ? [] : [...lastCars, ...requests.map((request) => request.car)].filter(isNamed);
-  // Які саме авто показано, модель має бачити з id: інакше на «у яких містах вони?» вона відкриває всю видачу.
-  const forModel = details.length ? [comment, `Показано: ${details.map((car) => `${carName(car)} (id ${car.id})`).join('; ')}.`, comparison(details)] : [comment || facts.join('\n\n')];
   return {
     text,
-    contextText: [...forModel, shown?.advice].filter(Boolean).join(' '),
+    contextText: [comment || comparison(details) || facts.join('\n\n'), shown?.advice].filter(Boolean).join(' '),
     cars: unique([...listCars, ...details, ...named]),
   };
 }

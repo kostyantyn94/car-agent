@@ -9,6 +9,7 @@ const GEARBOX = { automatic: 'автомат', manual: 'механіка' };
 const group = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 export const price = (n) => `$${group(n)}`;
 export const carName = (car) => `${car.brand} ${car.model}, ${car.year}`;
+export const carIds = (cars) => cars.map((car) => `id=${car.id} ${carName(car)}`).join('; '); // для моделі
 
 export function mileage(car) {
   const [field, claimed] = [car.mileage_km, car.mileage_claimed_km];
