@@ -21,10 +21,10 @@ const FILLER = new RegExp(`^(${[
 
 // «Створюйте» — пряма відповідь на «…і я створю заявку».
 const GO_AHEAD = /^(створюй|оформлюй|записуй|создавай|оформляй|записывай)(те)?( заявку)?[.!]*$/i;
-// Кожне слово тут дозволене, а разом вони означають інше, тому ці вислови не рахуємо: «Дякую, на все добре», «та ладно».
+// Кожне слово тут дозволене, а разом вони означають інше, тому ці вислови не рахуємо: «Дякую, на все добре», «да ладно».
 const IDIOMS = /на все добре|(?:да|та) (?:ладно|ну)|(?:да|це|это) я так/giu;
-// «Давай номер», «запишіть правильний номер»: просить номер або хоче інший.
-const WANTS_PHONE = /(?:давай|запи[сш]|можна|можно)\p{L}* (?:\p{L}+ )?(?:номер|тел)(?!\p{L}*[\s.:]*[+\d(])/iu;
+// «Давай номер», «давай дані», «запишіть правильний номер»: просить їх або хоче інші.
+const WANTS_PHONE = /(?:давай|запи[сш]|можна|можно)\p{L}* (?:\p{L}+ )?(?:номер|тел|дан[ін])(?!\p{L}*[\s.:]*[+\d(])/iu;
 
 // Знаки не відкидаємо: «+-», «2013+» і «ок 🤔» — не згода.
 const wordsOf = (text) => text.toLowerCase().match(/[\p{L}\p{N}'’]+\+?|\+[-/]?|\p{Extended_Pictographic}/gu) ?? [];
@@ -38,12 +38,15 @@ export const keepsWaiting = (text) => text.includes('?') || saysConfirm(text);
 // бо пізніше воно може стосуватися іншого запитання.
 export function isConfirmation(text, { car, phone, justAsked }) {
   if (text.includes('?') || WANTS_PHONE.test(text)) return false;
-  if (justAsked && GO_AHEAD.test(text.trim())) return true;
+  if (justAsked && GO_AHEAD.test(text)) return true;
   const withoutPhone = text.replace(IDIOMS, '').replace(PHONE_LIKE, (number) => (normalizePhone(number) === phone ? '' : number));
   const words = wordsOf(withoutPhone);
 
-  const ofCar = new Set([car.brand_key, ...car.brand_key.split('-'), ...modelKey(car.model).split(' '), String(car.year), String(car.id)]
-    .filter((w) => !/^\d$/.test(w))); // «давай 3» — це третє авто, а не Tesla Model 3
-  const isExpected = (w) => EXPLICIT.test(w) || SHORT.test(w) || FILLER.test(w) || ofCar.has(brandKey(w)) || ofCar.has(modelKey(w));
+  const model = modelKey(car.model);
+  const ofCar = new Set([car.brand_key, ...car.brand_key.split('-'), model, ...model.split(' '), String(car.year), String(car.id)]);
+  const isOfCar = (w = '') => ofCar.has(brandKey(w)) || ofCar.has(modelKey(w));
+  // Одна цифра — частина назви лише після її початку: «Tesla Model 3», «CX-5». А «давай 3» — це третє авто.
+  const isOfName = (w, i) => isOfCar(w) && (!/^\d$/.test(w) || isOfCar(words[i - 1]));
+  const isExpected = (w, i) => EXPLICIT.test(w) || SHORT.test(w) || FILLER.test(w) || isOfName(w, i);
   return words.every(isExpected) && words.some((w) => EXPLICIT.test(w) || (justAsked && SHORT.test(w)));
 }
