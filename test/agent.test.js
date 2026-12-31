@@ -50,20 +50,24 @@ test('порівняння рахує код, переліки моделі до
   assert.deepEqual(body.cars.map((car) => car.id), [102, 103]);
   const [first, second] = (await chat.steps()).filter((s) => s.name === 'get_car').map((s) => s.output.comparison);
   assert.deepEqual([first, second.slice(0, 35)], [undefined, 'Найдешевше: BMW X5, 2012 ($15 400).']); // модель отримує висновок готовим
-  assert.match(body.message.text, /^Обидва з автоматом\. Показати ще дешевші\?\n\nДані з оголошення:\n• BMW X5 \(F15\), 2014/); // дешевший третій, а не перший
-  assert.match(body.message.text, /\n\nНайдешевше: BMW X5, 2012 \(\$15 400\)\. Найновіше: BMW X5 \(F15\), 2014\. Найменший пробіг: BMW X5 \(F15\), 2014 \(187 000 км\)\.$/);
+  assert.ok(body.message.text.startsWith(`Обидва з автоматом. Показати ще дешевші?
+
+Найдешевше: BMW X5, 2012 ($15 400). Найновіше: BMW X5 (F15), 2014. Найменший пробіг: BMW X5 (F15), 2014 (187 000 км).
+
+Дані з оголошення:
+• BMW X5 (F15), 2014`)); // дешевший третій, а не перший, як каже модель
 
   // Від слів моделі нічого не лишилося. В історію йде порівняння коду, а не тексти продавців.
   llm.script(call(['get_car', { position: 1 }], ['get_car', { position: 3 }]), say('Перший має більший пробіг, але новіший.'));
-  assert.match((await chat.send('Порівняй їх ще раз')).body.message.text, /^Дані з оголошення:/);
+  assert.match((await chat.send('Порівняй їх ще раз')).body.message.text, /^Найдешевше: BMW X5, 2012/);
   llm.script(call(['get_car', { id: 108 }], ['get_car', { id: 110 }]), say('Ось обидва.'));
   const unknown = (await chat.send('Порівняй 108 і 110')).body.message.text; // у 110 пробігу немає: переможця за пробігом теж немає
-  assert.match(unknown, /Найдешевше: Audi A6, 2012 \(\$12 300\)\. Найновіше: Audi A6, 2013\.$/);
+  assert.match(unknown, /\n\nНайдешевше: Audi A6, 2012 \(\$12 300\)\. Найновіше: Audi A6, 2013\.\n\n/);
   assert.match(llm.requests[0].messages.at(-2).content, /^Найдешевше: BMW X5, 2012 \(\$15 400\)\. Найновіше: [^\n]*$/);
 
   llm.script(call(['get_car', { id: 131 }], ['get_car', { id: 132 }]), say('Ось обидва.'));
   const doubtful = (await chat.send('Порівняй 131 і 132')).body.message.text; // 132: 62 000 км у полі, 162 000 км в описі
-  assert.match(doubtful, /\n\nНайдешевше: Honda CR-V, 2016 \(\$17 300\)\.$/);
+  assert.match(doubtful, /\n\nНайдешевше: Honda CR-V, 2016 \(\$17 300\)\.\n\n/);
 });
 
 test('бюджет і марку змінює користувач, а не модель', async () => {

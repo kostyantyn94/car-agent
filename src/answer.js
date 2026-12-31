@@ -61,7 +61,7 @@ function commentFor(modelText, { shown, facts, isOnlyList }) {
 }
 
 const detailFacts = (cars) =>
-  [`Дані з оголошення:\n${cars.map((car) => `• ${carLine(car)}. Продавець пише: «${car.description}»`).join('\n')}`, comparison(cars)]
+  [comparison(cars), `Дані з оголошення:\n${cars.map((car) => `• ${carLine(car)}. Продавець пише: «${car.description}»`).join('\n')}`]
     .filter(Boolean).join('\n\n');
 
 const summaryFacts = (summaries) =>
