@@ -102,8 +102,10 @@ function withoutCars(text, filters) {
 }
 
 // Порівнює лише код. Модель і з готовим порівнянням перед очима інколи каже навпаки: «2013 дешевший за 2011», хоча $17 900 і $13 900.
-const COMPARES = /дешев|дорож|новіш|стар(?:іш|ш)|(?:мен|біль)ш|нижч|вищ|^\P{L}*(?:висновок|порівняння)\P{L}*$/iu;
-const withoutComparisons = (text) => withoutSentences(withoutLists(text), (sentence) => COMPARES.test(sentence) && !isQuestion(sentence));
+// «Не можу сказати, який дешевший в обслуговуванні» — не порівняння.
+const COMPARES = /(?<!\p{L})(?:най|по)?(?:дешев|дорож(?:ч|е(?!й))|новіш|стар(?:іш|ш)|менш|більш(?!іст)|нижч|вищ)|^\P{L}*(?:висновок|порівняння)\P{L}*$/iu;
+const compares = (sentence) => COMPARES.test(sentence) && !/(?<!\p{L})не (?:можу|знаю)/iu.test(sentence) && !isQuestion(sentence);
+const withoutComparisons = (text) => withoutSentences(withoutLists(text), compares);
 
 const withoutSentences = (text, isExtra) =>
   tidy(text.split('\n').map((line) => sentences(line).filter((sentence) => !isExtra(sentence)).join(' ')));
