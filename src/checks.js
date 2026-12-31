@@ -43,7 +43,7 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
   const sources = [turn.filters, turn.requests, ...toolCalls.map((call) => call.result)].map((source) => JSON.stringify(source));
   const unknown = unknownNumbers(text, sources, turn.details.length ? turn.details : turn.list?.cars);
   const hasResults = toolCalls.some(({ result }) => !NOT_RUN.test(result.error?.code));
-  const claim = hasResults ? null : claimWithoutTool(text, firstTry && turn.lastCars.length > 0);
+  const claim = hasResults ? null : claimWithoutTool(text, turn.userText, firstTry && turn.lastCars.length > 0);
   if (unknown.length || claim) {
     const hint = hasResults
       ? 'Відповідай лише за отриманими результатами. Чого там немає, про те скажи «в оголошенні не вказано».'
@@ -68,11 +68,12 @@ const isRequest = (sentence) => isQuestion(sentence) || REQUEST.test(sentence);
 
 // Твердження про дані, хоча модель не викликала жодного інструмента: «нічого не знайдено», «місто не вказано», «BMW немає»,
 // «другий продається у Львові». Про останнє перепитуємо лише раз: марку можна назвати й без фактів («можу показати BMW»).
-function claimWithoutTool(text, checkCars) {
+function claimWithoutTool(text, userText, checkCars) {
+  const deniesField = (s) => DENIAL.test(s) && FIELD.test(`${userText} ${s}`); // «А яка там коробка?» — «В оголошенні не вказано»
   const namesBrand = (s) => s.split(/[^\p{L}-]+/u).some((word) => isKnownBrand(brandKey(word)));
   const deniesCar = (s) => ABSENT.test(s) && !NO_INFO.test(s) && namesBrand(s);
   const aboutCar = (s) => deniesCar(s) || (checkCars && (namesPosition(s) || namesBrand(s)));
-  return sentences(text).find((s) => SEARCH_CLAIM.test(s) || (DENIAL.test(s) && FIELD.test(s)) || (!isRequest(s) && aboutCar(s)));
+  return sentences(text).find((s) => SEARCH_CLAIM.test(s) || deniesField(s) || (!isRequest(s) && aboutCar(s)));
 }
 
 const ASKS_TO_CONFIRM = /підтвердіть|підтверди(?!\p{L})|підтверджуєте|(?<!після )ваш\p{L}* підтвердження/iu;

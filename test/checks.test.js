@@ -55,9 +55,13 @@ test('модель звітує про заявку або сама просит
   for (const text of ['Скасувати заявку я не можу.', 'Заявку не змінено.', 'Відмінно, гарного огляду!', 'Відмінна машина, приємного огляду!']) assert.equal(claimsBooking(text, created), false, text);
 });
 
+const problemIn = (text, { userText, toolCalls = [] }) => {
+  const turn = { userText, userPhones: [], filters: { price_to: 20000 }, requests: [], pending: null, lastCars: [], details: [], list: null };
+  return findProblem(text, { turn, toolCalls, firstTry: false })?.code;
+};
+
 test('«BMW немає» без пошуку — здогад, а «немає інформації» — правда', () => {
-  const turn = { userText: 'Є BMW?', userPhones: [], filters: { price_to: 20000 }, requests: [], pending: null, lastCars: [], details: [], list: null };
-  const problem = (text, toolCalls = []) => findProblem(text, { turn, toolCalls, firstTry: false })?.code;
+  const problem = (text, toolCalls) => problemIn(text, { userText: 'Є BMW?', toolCalls });
   for (const text of ['На жаль, BMW X5 у базі немає.', 'Немає BMW X5 до 20 тисяч у базі.', 'Porsche ми не маємо.', 'У нашій базі даних немає Audi.']) {
     assert.equal(problem(text), 'unverified_facts', text);
     assert.equal(problem(text, [{ name: 'search_cars', result: { total: 0, cars: [] } }]), undefined, text); // а тут пошук був
@@ -66,6 +70,17 @@ test('«BMW немає» без пошуку — здогад, а «немає �
     'У нас немає інформації про гарантію на BMW.', 'Даних про доставку BMW до Одеси немає.', 'У базі немає фільтра за містом, тому шукаю BMW лише за ціною.',
     'Немає сьомого авто у списку.', 'Показати Audi, якщо BMW немає?', // номери модель бачить у стані, а запитання — не факт
   ]) assert.equal(problem(text), undefined, text);
+});
+
+test('«не вказано», хоча модель авто не відкривала: поле може бути лише в запитанні', () => {
+  for (const [userText, text, code] of [
+    ['А яка там коробка?', 'В оголошенні не вказано.', 'unverified_facts'], // так відповіла gpt-oss-20b, а в даних автомат
+    ['Де він?', 'Місто не вказано.', 'unverified_facts'],
+    ['А в неділю працюєте?', 'В оголошенні не вказано.', undefined], // таких даних справді немає
+    ['А яка гарантія?', 'Гарантію в оголошеннях не вказано.', undefined],
+  ]) assert.equal(problemIn(text, { userText }), code, `${userText} ${text}`);
+  const opened = [{ name: 'get_car', result: { id: 110, mileage_km: null } }];
+  assert.equal(problemIn('В оголошенні не вказано.', { userText: 'Який у нього пробіг?', toolCalls: opened }), undefined);
 });
 
 test('перевірка довгого тексту без пробілів не зупиняє сервіс', () => {
