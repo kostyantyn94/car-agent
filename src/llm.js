@@ -85,6 +85,8 @@ export function createLlm({ baseUrl, apiKey, model, temperature, timeoutMs, maxA
           if (!retryable || n >= maxAttempts || delay > MAX_RETRY_DELAY_MS || Date.now() + delay >= deadline) {
             throw toApiError(err);
           }
+          // За температури 0 модель інколи повторює одну фразу, доки не вийде час, і на такому самому запиті може застрягти знову.
+          if (err.name === 'TimeoutError') delete body.temperature;
           await sleep(delay);
         }
       }

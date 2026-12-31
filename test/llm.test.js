@@ -52,6 +52,14 @@ test('модель не приймає temperature: повторюємо без 
   assert.match(attempts[1].error, /^HTTP 400/); // відмову видно в трейсі
 });
 
+test('після таймауту повторюємо без temperature, бо з нулем модель може застрягти там само', async () => {
+  llm = createLlm({ baseUrl: `http://127.0.0.1:${server.address().port}/v1`, apiKey: 'secret', model: 'm1', temperature: 0, timeoutMs: 100, maxAttempts: 3, retryBaseMs: 5 });
+  replies = [silence, ok, status(500), ok];
+  await chat();
+  await chat(); // наступний запит знову з нею, і збій сервера цього не змінює
+  assert.deepEqual(received.map((r) => r.body.temperature), [0, undefined, 0, 0]);
+});
+
 test('429, 5xx і мовчання повторюємо; кожна спроба є в трейсі', async () => {
   replies = [status(429), status(500), ok];
   assert.equal((await chat()).message.content, 'Привіт');
