@@ -88,7 +88,9 @@ test('бюджет і марку змінює користувач, а не мо
   await other.send('Потрібне авто до 20 тисяч');
   llm.script(call(['search_cars', { brand: 'BMW', price_to: 20000 }]), say('Ось BMW. Підняти бюджет до 25 тисяч?')); // суму назвали раніше
   assert.equal((await other.send('BMW')).body.filters.price_to, 20000);
-  llm.script(call(['search_cars', { price_to: 25000 }]), say('Ось BMW.')); // суму запропонував агент, користувач погодився
+  llm.script(call(['search_cars', { price_to: 25000, year_from: 2015 }]), say('Ось BMW.')); // суму запропонував агент, а рік — ні
+  assert.deepEqual((await other.send('Давайте')).body.filters, { brand: 'bmw', price_to: 25000 });
+  llm.script(call(['search_cars', { price_to: 30000 }]), say('Ось BMW.')); // цього разу агент нічого не пропонував
   assert.equal((await other.send('Давайте')).body.filters.price_to, 25000);
 });
 

@@ -1,4 +1,3 @@
-import { startsWithYes } from './confirmation.js';
 import { ToolError } from './errors.js';
 import { brandKey, mentions, modelName, PHONE_LIKE } from './normalize.js';
 
@@ -34,32 +33,40 @@ export const cancelledByUser = (text) => CANCELLED.filter(({ pattern }) => patte
 // («дешевше», «не старше 10 років»), а повідомлення про межі не змінює марки.
 const LIMITS = ['year_from', 'year_to', 'price_from', 'price_to', 'mileage_to'];
 const LIMIT_WORDS = [
-  [/(?<!\p{L})(?:бюджет|цін|цен(?!т)|(?:по|не)?(?:дешев|дорог|дорож(?:ч|е(?!й))))/iu, ['price_from', 'price_to']],
-  [/(?<!\p{L})(?:р[іо]к|год|(?:по|не)?(?:нов|стар|св[іе]ж))/iu, ['year_from', 'year_to']],
-  [/(?<!\p{L})(?:пробіг|пробег)/iu, ['mileage_to']],
-  [/т[иы]сяч|десят|дц[ая]т|сорок|(?<!\p{L})(?:збільш|зменш|підн|послаб|розшир)/iu, LIMITS], // число словами, «розшир пошук»
+  [/(?<!\p{L}|сам\p{L}+ )(?:бюджет|цін|цен(?!т)|грош|деньг|гр(?:н|ив)|допла[тч]|(?:на|до)кин|(?:по|не|за)?(?:дешев|дорог|дорож(?:ч|е(?!й))))/iu, ['price_from', 'price_to']],
+  [/(?<!\p{L})(?:р[іо]к|год|л[іе]т(?!\p{L})|вік(?!н)|возраст|(?:по|не)?(?:нов|стар|св[іе]ж|моло[дж]))/iu, ['year_from', 'year_to']],
+  [/(?<!\p{L})(?:пробіг|пробег|к[іи]лометраж|накат|намот)/iu, ['mileage_to']],
 ];
+const AMOUNT = /десят|дц[ая]т|сорок|(?<!\p{L})т[иы][сщ]|млн|мільйон|миллион|\d\s?[кk](?!\p{L})/iu; // «до двадцяти», «до мільйона», «9к»
+const ADJUST = /(?<!\p{L})(?:збільш|зменш|підн|підвищ|зниз|послаб|розшир|увелич|уменьш|подним|повыс|сниз|ослаб|расшир|тро[хш]|немног|чуть)/iu;
 
-// Межі, про які йдеться в повідомленні. Число може бути будь-якою з них, якщо це не телефон, не назва авто
+function limitWords(text) {
+  const named = LIMIT_WORDS.filter(([words]) => words.test(text)).flatMap(([, keys]) => keys);
+  return !named.length && ADJUST.test(text) ? LIMITS : named; // «розшир пошук», «трохи більше»: яку саме межу, вирішує модель
+}
+
+// Межі, про які говорить користувач. Число може бути будь-якою з них, якщо це не телефон, не назва авто
 // («Porsche 911») і не одна цифра («Mazda 6», «порівняй 1 і 3», «2.0 дизель»).
 function limitsIn(text, models) {
   const inNames = models.flatMap((model) => numbersIn(model ?? ''));
   const numbers = text.replace(PHONE_LIKE, ' ').match(/(?<![\p{L}\d.,-])\d{2,}/gu) ?? [];
-  if (numbers.some((number) => !inNames.includes(Number(number)))) return LIMITS;
-  return LIMIT_WORDS.filter(([words]) => words.test(text)).flatMap(([, keys]) => keys);
+  return AMOUNT.test(text) || numbers.some((number) => !inNames.includes(Number(number))) ? LIMITS : limitWords(text);
 }
 
-// Повертає поля, які модель змінила без прохання користувача.
-export function notAsked(changes, current, { userText, userTexts }) {
+// Повертає поля, які модель змінила без прохання користувача. question — що агент запитав перед цим: «так» і «можна»
+// мають сенс лише разом із запитанням. Якщо ж користувач назвав авто («ок, покажи Mazda»), він відповідає не на нього.
+export function notAsked(changes, current, { userText, userTexts, question = '' }) {
   const namesCar = mentions(userText, { brand: changes.brand }) || mentions(userText, { model: changes.model });
-  if (startsWithYes(userText) && !namesCar) return []; // погодився на пропозицію агента, а в ній могли бути й сума, і марка
-
-  const discussed = limitsIn(userText, [changes.model, current.model]);
-  const named = userTexts.flatMap(numbersIn); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
+  const wanted = limitsIn(userText, [changes.model, current.model]);
+  const discussed = namesCar ? wanted : [...wanted, ...limitWords(question)];
+  const texts = userTexts.toSpliced(-1, 0, question);
+  const named = texts.flatMap(numbersIn); // суму могли назвати й раніше: «до 20 тисяч» → «Яку марку?» → «BMW»
   const isNamed = (value) => named.some((number) => number === value || number * 1000 === value);
   const ignored = LIMITS.filter((key) => changes[key] && changes[key] !== current[key] && !discussed.includes(key) && !isNamed(changes[key]));
-  return discussed.length && !namesCar && isLeftBehind(changes, current, userTexts) ? [...ignored, 'brand', 'model'] : ignored;
+  return wanted.length && !namesCar && !GOES_BACK.test(userText) && isLeftBehind(changes, current, texts) ? [...ignored, 'brand', 'model'] : ignored;
 }
+
+const GOES_BACK = /(?<!\p{L})(?:(?:по)?верн|назад|знову|снова|попередн|предыдущ|перш|перв)/iu; // «поверни перші, але до 18»
 
 // BMW X5 → «А тепер Audi A6» → «Зроби бюджет до 15 тисяч»: про X5 говорили раніше, ніж про A6, а зараз не згадали.
 function isLeftBehind({ brand, model }, current, userTexts) {

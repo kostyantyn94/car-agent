@@ -27,9 +27,6 @@ const NOT_CONSENT = /на все добре|(?:да|та) (?:ладно|ну)|(?
 // Знаки не відкидаємо: «+-», «2013+» і «ок 🤔» — не згода.
 const wordsOf = (text) => text.toLowerCase().match(/[\p{L}\p{N}'’]+\+?|\+[-/]?|\p{Extended_Pictographic}/gu) ?? [];
 
-// «Так», «давайте», «ок, покажи»: повідомлення починається зі згоди, але не обов'язково на заявку.
-export const startsWithYes = (text) => SHORT.test(wordsOf(text)[0] ?? '');
-
 // justAsked: про підтвердження питали в попередній відповіді. Коротке «так» зараховуємо лише тоді,
 // бо пізніше воно може стосуватися іншого запитання.
 export function isConfirmation(text, { car, phone, justAsked }) {

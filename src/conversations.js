@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { runAgent } from './agent.js';
+import { questionsIn } from './checks.js';
 import { isConfirmation } from './confirmation.js';
 import { transaction } from './db.js';
 import { ApiError } from './errors.js';
@@ -98,6 +99,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
   // Згода діє, лише якщо користувач бачив запитання: воно з'явилося до цього повідомлення й дійшло до нього.
   const wasAsked = pending && pending.turnId <= seenTurnId && pending.delivered;
   const userTexts = [...userMessages.rows.map((m) => m.text), text];
+  const lastAnswer = history.rows.find((m) => m.role === 'assistant');
   return {
     history: history.rows.reverse(),
     turn: {
@@ -109,6 +111,7 @@ async function loadTurn(pool, cars, { id, text, seenTurnId, historyMessages }) {
       confirmed: Boolean(wasAsked) && isConfirmation(text, pending),
       requests: requests.rows,
       userTexts, // що писав користувач за весь діалог: щоб модель не змінила фільтр сама
+      question: questionsIn(lastAnswer?.text ?? ''), // на що він міг відповісти словами «так» чи «можна»
       userPhones: userTexts.flatMap((t) => t.match(PHONE_LIKE) ?? []).map(normalizePhone), // і не вигадала номер
       // Що зробили інструменти в цьому повідомленні:
       list: null, // пошук: { cars, total, uncertain, filters, sort, page, first, advice }

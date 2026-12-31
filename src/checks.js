@@ -55,6 +55,7 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
 
 // Крапка в «2013 р. з пробігом» речення не закінчує.
 export const sentences = (text) => text.split(/(?<=[.!?…])\s+(?=[^\p{Ll}\d])|\n/u);
+export const questionsIn = (text) => sentences(text).filter((s) => s.trim().endsWith('?')).join(' ');
 
 // Твердження про дані, хоча модель не викликала жодного інструмента: «нічого не знайдено», «місто не вказано»,
 // «другий продається у Львові». Про останнє перепитуємо лише раз: марку можна назвати й без фактів («можу показати BMW»).
