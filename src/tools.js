@@ -5,7 +5,7 @@ import { ToolError } from './errors.js';
 import { cancelledByUser, FILTER_KEYS, mergeFilters, namesNumber, notAsked } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
-import { comparison, emptyAdvice, mileage } from './render.js';
+import { carIds, comparison, emptyAdvice, mileage } from './render.js';
 
 const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
 const FUEL_ALIASES = new Map(Object.entries({
@@ -135,6 +135,10 @@ const handlers = {
     if (changes.brand && !changes.model && mentions(turn.userText, changes)) cancelled.push('model');
     const { filters, notes } = mergeFilters(turn.filters, changes, [...clear.filter((key) => !ignored.includes(key)), ...cancelled]);
     if (ignored.length) notes.push(`${ignored.join(', ')} не застосовано: користувач цього не просив`);
+    // «У яких містах вони?» — не пошук. Модель шукає попереднє авто, а видачу нинішньої марки прийняла б за «BMW X5 у базі немає».
+    if (turn.discussed.length && ignored.includes('brand') && !showMore && isDeepStrictEqual(filters, turn.filters)) {
+      throw new ToolError('search_not_asked', `Пошуку не було: користувач його не просив. Щойно йшлося про ${carIds(turn.discussed)}. Відкрий потрібні авто через get_car з id.`);
+    }
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову чи назване ним число.
     // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.
     if (turn.list && Object.entries(turn.filters).some(([key, value]) => filters[key] !== value && !namesNumber(turn.userText, filters[key]))) {

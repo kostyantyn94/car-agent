@@ -10,7 +10,7 @@ const SEARCH_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)
 const DENIAL = /не (?:вказан|зазначен)|відсутн|недоступн/i;
 const FIELD = /міст|розташ|пробіг|цін|пальн|двигун|короб/i;
 // Виклик відхилено ще до виконання. «Нічого не знайдено» після нього — неправда: пошуку не було.
-const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments)$/;
+const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments|search_not_asked)$/;
 
 // Повертає, що не так: код для трейсу, пояснення для моделі й текст на випадок, якщо вона не виправиться.
 export function findProblem(text, { turn, toolCalls, firstTry }) {
