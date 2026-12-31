@@ -6,7 +6,8 @@ import { bookingText, carLine, comparison, describeSearch, summaryLine } from '.
 // список авто, їхні характеристики, умови пошуку, усе про заявку.
 // contextText — те, що модель побачить в історії. Список туди не входить: він є в стані діалогу,
 // а побачивши його в історії, модель починає друкувати такі списки сама.
-export function composeAnswer({ list, details, summaries, booking, lastSearch }, modelText = '') {
+export function composeAnswer({ userText, list, details: opened, summaries, booking, lastSearch }, modelText = '') {
+  const details = onlyAsked(opened, userText, lastSearch?.ids ?? []);
   // Слабка модель часто повторює пошук, перш ніж відкрити авто. Список, який користувач уже бачить, вдруге не показуємо.
   const isRepeated = list && isDeepStrictEqual(list.cars.map((car) => car.id), lastSearch?.ids);
   const shown = list && !(isRepeated && (booking || details.length)) ? list : null;
@@ -29,6 +30,29 @@ export function composeAnswer({ list, details, summaries, booking, lastSearch },
 }
 
 const unique = (cars) => [...new Map(cars.map((car) => [car.id, car])).values()];
+
+// На «Покажи детальніше третій» модель зрідка відкриває всю видачу. Зайвих авто не показуємо.
+function onlyAsked(cars, userText, lastIds) {
+  const asked = askedPositions(userText).map((position) => lastIds[position - 1]);
+  const areOpened = asked.length > 0 && asked.every((id) => cars.some((car) => car.id === id));
+  return areOpened ? cars.filter((car) => asked.includes(car.id)) : cars;
+}
+
+const POSITIONS = [/^пер[шв]\p{L}/u, /^(?:друг|втор)\p{L}/u, /^трет\p{L}/u, /^четв[её]рт\p{L}/u, /^п['’ʼ]?ят(?!ь)\p{L}/u];
+const PLURAL = /(?:і|их|ими|ые|ых|ыми)$/; // «перші два» — це не номер
+const SHOW = new RegExp(`^(?:${[
+  'покажи|покажіть|покажите|розкажи|розкажіть|расскажи|расскажите|порівняй|порівняйте|сравни|сравните|відкрий|открой|дай|дайте|давай',
+  '(?:детал|подробн|подробиц|характеристик|інформац|информац)\\p{L}*|більше|больше|дані|данные',
+  'а|і|й|та|и|з|із|зі|с|про|о|об|по|за|що|что|там|це|мені|мне|ще|еще|раз|будь|ласка|пожалуйста|авто|машин\\p{L}*|варіант\\p{L}*|вариант\\p{L}*',
+].join('|')})$`, 'u');
+
+// Номери авто, якщо в повідомленні є лише вони й прохання показати чи порівняти. Коли є щось іще
+// («порівняй перший з останнім», «чим третій кращий за інші?»), скільки авто показати, вирішує модель.
+function askedPositions(text) {
+  const words = text.toLowerCase().match(/[\p{L}\p{N}'’]+/gu) ?? [];
+  const positions = words.map((word) => (PLURAL.test(word) ? 0 : POSITIONS.findIndex((position) => position.test(word)) + 1));
+  return words.every((word, i) => positions[i] || SHOW.test(word)) ? positions.filter(Boolean) : [];
+}
 
 // Що лишається від тексту моделі поруч із фактами, які друкує код.
 function commentFor(modelText, { shown, facts, isOnlyList }) {

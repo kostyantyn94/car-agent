@@ -207,6 +207,35 @@ test('«перший» і «третій» беруться зі збереже�
   assert.match(res.body.message.text, /187 000 км[\s\S]*239 000 км/);
 });
 
+test('просили лише названі авто, а модель відкрила всю видачу: зайві не показуємо', async () => {
+  const chat = await chatWithResults();
+  const send = (text, opened = [1, 2, 3, 4], to = chat) => {
+    llm.script(call(...opened.map((position) => ['get_car', { position }])), say('Ось дані.'));
+    return to.send(text);
+  };
+  const third = await send('Покажи детальніше третій');
+  assert.deepEqual(ids(third), [103]);
+  assert.doesNotMatch(third.body.message.text, /Львів|Київ|Харків|Найдешевше/); // ні чужих даних, ні порівняння з ними
+  for (const [text, expected] of [
+    ['Порівняй перший і четвертий, будь ласка', [102, 106]], ['Сравни первый и четвёртый', [102, 106]],
+    ['Расскажи подробнее про вторую машину', [101]], ['А що там за друге авто?', [101]],
+  ]) assert.deepEqual(ids(await send(text)), expected, text);
+
+  const toyota = await app.newChat();
+  llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Ось Toyota.'));
+  const list = ids(await toyota.send('Знайди Toyota'));
+  assert.deepEqual(ids(await send('Розкажи про пʼяту', [1, 2, 3, 4, 5], toyota)), [list[4]]); // третій вид апострофа
+  assert.deepEqual(ids(await send("Порівняй п'ять авто", [1, 2, 3, 4, 5], toyota)), list);
+
+  // Є ще щось, крім номерів: скільки авто показати, вирішує модель.
+  for (const text of [
+    'Порівняй перший з останнім', 'Чим третій кращий за інші?', 'Перший задорогий, який найдешевший?',
+    'Покажи перші два', 'Порівняй перші авто', 'Що порадиш для друга?', 'Покажи всі',
+  ]) assert.equal(ids(await send(text)).length, 4, text);
+  // Третього модель не відкрила: те, що є, не ховаємо.
+  assert.deepEqual(ids(await send('Покажи перший і третій', [1, 2])), [102, 101]);
+});
+
 test('номера немає у видачі або видачі ще не було', async () => {
   const chat = await chatWithResults();
   llm.script(call(['get_car', { position: 6 }]), say('У видачі лише чотири авто.'));

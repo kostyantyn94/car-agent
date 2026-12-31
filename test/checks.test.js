@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { claimsBooking, unknownNumbers } from '../src/checks.js';
+import { claimsBooking, ORDINAL, unknownNumbers } from '../src/checks.js';
 
 const cars = [
   { price_usd: 17900, mileage_km: 214000 },
@@ -62,4 +62,9 @@ test('перевірка довгого тексту без пробілів н�
     unknownNumbers(text, sources, cars);
   }
   assert.ok(Date.now() - startedAt < 500, `${Date.now() - startedAt} мс`);
+});
+
+test('порядковий номер у тексті моделі: будь-який відмінок і будь-який апостроф', () => {
+  for (const text of ['Перший дешевший', 'у другому', 'третього', "п'ята", 'п’ятий', 'пʼяте']) assert.match(text, ORDINAL);
+  for (const text of ['перші два', 'третина', "п'ять", 'дружній']) assert.doesNotMatch(text, ORDINAL);
 });
