@@ -1,5 +1,5 @@
 import { saysConfirm } from './confirmation.js';
-import { brandKey, isKnownBrand, normalizePhone, PHONE_LIKE, phonesIn } from './normalize.js';
+import { brandKey, isKnownBrand, namesPosition, normalizePhone, PHONE_LIKE, phonesIn } from './normalize.js';
 import { bookingStatus } from './render.js';
 
 // Перевірка тексту моделі перед тим, як його побачить користувач.
@@ -9,7 +9,6 @@ const SEARCH_CLAIM = /знайдено|знайш(?:ов|ла|лося|лось)
 // «Місто не вказано»: так можна сказати лише про дані, які в оголошеннях справді бувають. «Графік роботи не вказано» — правда.
 const DENIAL = /не (?:вказан|зазначен)|відсутн|недоступн/i;
 const FIELD = /міст|розташ|пробіг|цін|пальн|двигун|короб/i;
-export const ORDINAL = /(?<!\p{L})(перш|друг|трет|четверт|п['’ʼ]ят)(ий|ій|им|ім|а|я|у|ю|е|є|ої|ою|ь?ого|ь?ому)(?!\p{L})/iu;
 // Виклик відхилено ще до виконання. «Нічого не знайдено» після нього — неправда: пошуку не було.
 const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments)$/;
 
@@ -67,7 +66,7 @@ const isRequest = (sentence) => isQuestion(sentence) || REQUEST.test(sentence);
 // Твердження про дані, хоча модель не викликала жодного інструмента: «нічого не знайдено», «місто не вказано»,
 // «другий продається у Львові». Про останнє перепитуємо лише раз: марку можна назвати й без фактів («можу показати BMW»).
 function claimWithoutTool(text, checkCars) {
-  const aboutCar = (s) => ORDINAL.test(s) || s.split(/[^\p{L}-]+/u).some((word) => isKnownBrand(brandKey(word)));
+  const aboutCar = (s) => namesPosition(s) || s.split(/[^\p{L}-]+/u).some((word) => isKnownBrand(brandKey(word)));
   return sentences(text).find(
     (s) => SEARCH_CLAIM.test(s) || (DENIAL.test(s) && FIELD.test(s)) || (checkCars && !isRequest(s) && aboutCar(s)),
   );

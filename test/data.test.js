@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { claimedMileage, REMOVED, sanitizeDescription, toCarRow } from '../src/listing.js';
-import { brandKey, displayModel, modelKey, modelName, normalizePhone, PHONE_LIKE, splitName } from '../src/normalize.js';
+import { brandKey, displayModel, modelKey, modelName, namesPosition, normalizePhone, PHONE_LIKE, positionOf, splitName } from '../src/normalize.js';
 
 const raw = JSON.parse(await readFile(new URL('../data/cars.json', import.meta.url), 'utf8'));
 const rows = new Map(raw.map(toCarRow).map((row) => [row.id, row]));
@@ -18,6 +18,21 @@ test('різні написання марки зводяться до одно�
   for (const [input, key] of [['беху', 'bmw'], ['Бумер', 'bmw'], ['мерса', 'mercedes-benz'], ['фольц', 'volkswagen'], ['Хьюндай', 'hyundai']]) assert.equal(brandKey(input), key, input);
   for (const [input, key] of [['маздою', 'mazda'], ['Мерседесів', 'mercedes-benz'], ['лексусом', 'lexus'], ['тойоты', 'toyota']]) assert.equal(brandKey(input), key, input);
   for (const [input, name] of [['Октавію', 'octavia'], ['октавією', 'octavia'], ['гольфа', 'golf'], ['пасатів', 'passat'], ['Камрі', 'camry']]) assert.equal(modelName(input), name, input);
+});
+
+test('номер у видачі: усі відмінки й роди українською та російською, три види апострофа', () => {
+  [
+    'перший перша перше першу першого першому першим першої першою першій первый первая первое первую первого первому первым первом первой Перша',
+    'другий друга друге другу другого другому другим другої другою другій второй вторая второе вторую второго второму вторым втором',
+    'третій третя третє третю третього третьому третім третьої третьою третий третья третье третью третьего третьему третьим третьем третьей',
+    'четвертий четверта четверте четверту четвертого четвертому четвертим четвертої четвертою четвёртый четвертая четвёртое четвертую четвёртом четвёртой',
+    "п'ятий п’ята пʼяте п'яту п’ятого пʼятому п'ятою пятий пятый пятая пятое пятую пятого пятому пятым пятом пятой",
+  ].forEach((forms, i) => forms.split(' ').forEach((form) => assert.equal(positionOf(form), i + 1, form)));
+  for (const word of "перші перших другі других третіми другие другой другая другую другое друг третина п'ять п'яти п’ятірку пятёрка п'ятниця дружній первинний вторник 3".split(' ')) {
+    assert.equal(positionOf(word), 0, word);
+  }
+  assert.ok(namesPosition('У третьої — Львів.'));
+  assert.ok(!namesPosition('Перші два дешевші. По-третє, усі дизельні.'));
 });
 
 test('різні написання моделі зводяться до одного ключа', () => {

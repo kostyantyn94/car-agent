@@ -114,6 +114,17 @@ export const displayModel = (name) =>
 export const modelLabel = (raw) =>
   /[а-яіїєґ]/i.test(raw) || raw === raw.toLowerCase() ? displayModel(modelName(raw)) : raw;
 
+// Номер авто у видачі: «третій», «у третьому», «третью». Лише однина: «перші два» — це не номер.
+const UA = 'ий|ій|им|ім|а|я|у|ю|е|є|ь?ої|ь?ою|ь?ого|ь?ому';
+const RU = '[ыои]й|[аь]я|[уь]ю|[оь]е|ым|ь?им|ь?[ое]го|ь?[ое]му|ь?[ое]м|ьей';
+const ANY = `(?:${UA}|${RU})`;
+const POSITIONS = [`пер[шв]${ANY}`, `друг(?:${UA})|втор${ANY}`, `трет${ANY}`, `четв[её]рт${ANY}`, `п['’ʼ]?ят${ANY}`] // «другой» російською — «інший»
+  .map((forms) => new RegExp(`^(?:${forms})$`, 'iu'));
+
+export const wordsIn = (text) => text.match(/[\p{L}\p{N}'’-]+/gu) ?? [];
+export const positionOf = (word) => POSITIONS.findIndex((forms) => forms.test(word)) + 1; // 0 — не номер
+export const namesPosition = (text) => wordsIn(text).some(positionOf);
+
 // Телефон у тексті. В українському номері рахуємо цифри точно, тому сусіднє число до нього не приклеюється:
 // «авто 108 0501234567», «0501234567 2013 року». Якщо в номері є пробіли, то код оператора має починатися з 3–9 і стояти
 // разом, інакше телефоном стане дата «05.01 050…» чи двигун «2.0 2014 15000». Іноземний — лише з плюсом: його довжини ми не знаємо.

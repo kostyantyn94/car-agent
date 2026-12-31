@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { ORDINAL, sentences, unknownNumbers } from './checks.js';
+import { sentences, unknownNumbers } from './checks.js';
+import { namesPosition, positionOf, wordsIn } from './normalize.js';
 import { bookingText, carLine, comparison, describeSearch, summaryLine } from './render.js';
 
 // Остаточна відповідь користувачу. Модель пише лише зв'язний текст, а факти додає код:
@@ -21,7 +22,8 @@ export function composeAnswer({ userText, list, details: opened, summaries, book
   }
 
   const facts = [...listFacts, ...(details.length ? [detailFacts(details)] : []), ...(summaries.length ? [summaryFacts(summaries)] : [])];
-  const comment = commentFor(modelText, { shown, facts, isOnlyList: facts.length === listFacts.length });
+  // Зайві авто прибрали: у тексті моделі могло бути й про них.
+  const comment = details.length < opened.length ? '' : commentFor(modelText, { shown, facts, isOnlyList: facts.length === listFacts.length });
   return {
     text: [comment, ...facts].filter(Boolean).join('\n\n'),
     contextText: [comment || facts.join('\n\n'), shown?.advice].filter(Boolean).join(' '),
@@ -31,28 +33,19 @@ export function composeAnswer({ userText, list, details: opened, summaries, book
 
 const unique = (cars) => [...new Map(cars.map((car) => [car.id, car])).values()];
 
-// На «Покажи детальніше третій» модель зрідка відкриває всю видачу. Зайвих авто не показуємо.
+// На «Покажи детальніше третій» модель інколи відкриває всю видачу. Зайвих авто не показуємо, якщо в повідомленні є лише номери
+// й прохання показати. В інших випадках вирішує модель: «порівняй з третім» — це ще й авто, про яке говорили раніше.
 function onlyAsked(cars, userText, lastIds) {
-  const asked = askedPositions(userText).map((position) => lastIds[position - 1]);
+  const asked = wordsIn(userText).filter((word) => !SHOW.test(word)).map((word) => lastIds[positionOf(word) - 1]); // не номер — undefined
   const areOpened = asked.length > 0 && asked.every((id) => cars.some((car) => car.id === id));
   return areOpened ? cars.filter((car) => asked.includes(car.id)) : cars;
 }
 
-const POSITIONS = [/^пер[шв]\p{L}/u, /^(?:друг|втор)\p{L}/u, /^трет\p{L}/u, /^четв[её]рт\p{L}/u, /^п['’ʼ]?ят(?!ь)\p{L}/u];
-const PLURAL = /(?:і|их|ими|ые|ых|ыми)$/; // «перші два» — це не номер
 const SHOW = new RegExp(`^(?:${[
-  'покажи|покажіть|покажите|розкажи|розкажіть|расскажи|расскажите|порівняй|порівняйте|сравни|сравните|відкрий|открой|дай|дайте|давай',
-  '(?:детал|подробн|подробиц|характеристик|інформац|информац)\\p{L}*|більше|больше|дані|данные',
-  'а|і|й|та|и|з|із|зі|с|про|о|об|по|за|що|что|там|це|мені|мне|ще|еще|раз|будь|ласка|пожалуйста|авто|машин\\p{L}*|варіант\\p{L}*|вариант\\p{L}*',
-].join('|')})$`, 'u');
-
-// Номери авто, якщо в повідомленні є лише вони й прохання показати чи порівняти. Коли є щось іще
-// («порівняй перший з останнім», «чим третій кращий за інші?»), скільки авто показати, вирішує модель.
-function askedPositions(text) {
-  const words = text.toLowerCase().match(/[\p{L}\p{N}'’]+/gu) ?? [];
-  const positions = words.map((word) => (PLURAL.test(word) ? 0 : POSITIONS.findIndex((position) => position.test(word)) + 1));
-  return words.every((word, i) => positions[i] || SHOW.test(word)) ? positions.filter(Boolean) : [];
-}
+  '(?:покаж|розкаж|расскаж|відкри|откро|да[йв]|детал|докладн|подроб|поподроб|опис|характеристик|інформац|информац|машин|автомоб|варіант|вариант|оголошен|объявлен)\\p{L}*',
+  'авто|більше|больше|дані|данные|а|і|й|та|и|про|о|об|по|за|що|что|там|це|мені|мне|будь|ласка|пожалуйста',
+  'можна|можно|тільки|лише|только|тепер|теперь|ок|добре',
+].join('|')})$`, 'iu');
 
 // Що лишається від тексту моделі поруч із фактами, які друкує код.
 function commentFor(modelText, { shown, facts, isOnlyList }) {
@@ -96,7 +89,7 @@ function withoutLists(text) {
 function withoutCars(text, filters) {
   const hasCarFacts = (sentence) => filters && unknownNumbers(sentence, [JSON.stringify(filters)]).length > 0;
   return tidy(
-    withoutLists(text).split('\n').map((line) => sentences(line).filter((sentence) => !ORDINAL.test(sentence) && !hasCarFacts(sentence)).join(' ')),
+    withoutLists(text).split('\n').map((line) => sentences(line).filter((sentence) => !namesPosition(sentence) && !hasCarFacts(sentence)).join(' ')),
   );
 }
 
