@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { cancelledByUser, carsByPrice, FILTER_KEYS, limitWords, mergeFilters, namesNumber, notAsked } from './filters.js';
+import { cancelledByUser, carsByPrice, choosesCar, FILTER_KEYS, limitWords, mergeFilters, namesNumber, notAsked } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
 import { carIds, comparison, emptyAdvice, mileage } from './render.js';
@@ -141,10 +141,11 @@ const handlers = {
     if (turn.discussed.length && ignored.includes('brand') && !showMore && !isSorting && isDeepStrictEqual(filters, turn.filters)) {
       throw new ToolError('search_not_asked', `Пошуку не було: користувач його не просив. Щойно йшлося про ${carIds(turn.discussed)}. Відкрий потрібні авто через get_car з id.`);
     }
-    // «Та BMW, що десь за 21к»: це авто з видачі, код його вже відкрив. Якщо нових умов немає, то й шукати нічого.
-    const isNew = newSort || Object.entries(filters).some(([key, value]) => value !== turn.filters[key]);
-    if (!isNew && !showMore && carsByPrice(turn.userText, turn.lastCars).length) {
-      throw new ToolError('search_not_asked', 'Пошуку не було: ціною користувач указав на авто з ОСТАННЬОЇ ВИДАЧІ. Його дані ти вже маєш, відповідай за ними.');
+    // «Та, що десь за 21к», «та, що в Харкові»: це авто з видачі. Якщо нових умов немає, то й шукати нічого.
+    const isNew = newSort || showMore || Object.entries(filters).some(([key, value]) => value !== turn.filters[key]);
+    const isOpened = carsByPrice(turn.userText, turn.lastCars).length > 0; // за ціною код уже відкрив його сам
+    if (!isNew && (isOpened || (turn.lastCars.length && choosesCar(turn.userText)))) {
+      throw new ToolError('search_not_asked', `Пошуку не було: користувач указав на авто з ОСТАННЬОЇ ВИДАЧІ. ${isOpened ? 'Його дані ти вже маєш, відповідай за ними.' : 'Відкрий потрібні авто через get_car з id.'}`);
     }
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову чи назване ним число.
     // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.

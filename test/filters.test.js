@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asksForBest, cancelledByUser, carsByPrice, mayPointAtCar, mergeFilters, notAsked } from '../src/filters.js';
+import { asksForBest, cancelledByUser, carsByPrice, choosesCar, mayPointAtCar, mergeFilters, notAsked } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -208,8 +208,12 @@ test('вказівка на показане авто: «та, що десь з�
   ]) assert.deepEqual([ids(text), mayPointAtCar(text)], [[], false], text);
 
   for (const text of ['Покажи ту, що найдешевша', 'Цікавить та, що з найменшим пробігом', 'Покажи ту, что самая дешевая']) assert.deepEqual([asksForBest(text), mayPointAtCar(text)], [true, true], text);
-  for (const text of ['Що там з київською?', 'А бензинова яка?', 'Запиши мене на львівську', 'Розкажи про BMW з Одеси', 'А є щось у Дніпрі?']) assert.deepEqual([asksForBest(text), mayPointAtCar(text)], [false, true], text);
-  for (const text of ['У яких містах вони продаються?', 'А дизельні є?', 'Дизель та автомат', 'А яка там коробка?', 'А скільки вона проїхала?', 'Порівняй перший і третій', 'BMW з пробігом до 150 тисяч']) assert.equal(mayPointAtCar(text), false, text);
+  for (const text of ['Що там з київською?', 'А бензинова яка?', 'Запиши мене на львівську', 'Розкажи про BMW з Одеси', 'А є щось у Дніпрі?', 'Что там с киевской?', 'А винницкая?', 'А бензиновая какая?']) assert.deepEqual([asksForBest(text), mayPointAtCar(text)], [false, true], text);
+  for (const text of ['У яких містах вони продаються?', 'А дизельні є?', 'Дизель та автомат', 'А яка там коробка?', 'А скільки вона проїхала?', 'Порівняй перший і третій', 'BMW з пробігом до 150 тисяч', 'Дай, будь ласка, дизель', 'Есть с автоматической коробкой?']) assert.equal(mayPointAtCar(text), false, text);
+
+  // Авто вибрали, нових умов немає: повторювати пошук нема чого.
+  for (const text of ['Розкажи про ту, що в Одесі', 'Меня интересует та, что в Харькове', 'Цікавить та, що на автоматі']) assert.equal(choosesCar(text), true, text);
+  for (const text of ['Покажи ту, що найдешевша', 'Розкажи про ту, що дорожча за 18к', 'Той, що 2012 року', 'BMW X5 у Києві', 'А є щось у Дніпрі?']) assert.equal(choosesCar(text), false, text);
 });
 
 test('пряме скасування словами користувача', () => {

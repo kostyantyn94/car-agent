@@ -495,6 +495,7 @@ test('«та, що десь за 15к»: авто з видачі відкрив
   assert.doesNotMatch(state(), /Одеса/);
   llm.script(call(['search_cars', X5]), call(['get_car', { id: 106 }]), say('Дизель.')); // видачу, яку користувач уже бачить, не повторюємо
   assert.deepEqual(ids(await chat.send('Меня интересует та, что в Харькове')), [106]);
+  assert.equal((await errors()).at(-1), 'search_not_asked');
   assert.match(state(), /4\. id=106 BMW X5, 2011 — \$13 900, .*Харків/);
 });
 
@@ -532,6 +533,15 @@ test('слова схожі на вказівку, а потрібен нови�
   const both = await chat.send('Порівняй ту, що за 14 тисяч, з Audi A6');
   assert.deepEqual([both.body.filters, ids(both).at(-1)], [{ brand: 'audi', model: 'a6', price_to: 15000 }, 106]);
   assert.deepEqual(await filtersAfter('А та BMW X5, що за 20 тисяч?', { brand: 'BMW', model: 'X5', price_to: 20000 }), { brand: 'bmw', model: 'x5', price_to: 20000 }); // такої у видачі вже немає
+
+  // Авто не вибрали, або серед показаних його може й не бути: повторити пошук можна.
+  const repeated = async (dialog, text, args) => {
+    llm.script(call(['search_cars', args]), say('Ось вони.'));
+    return ids(await dialog.send(text)).length;
+  };
+  assert.equal(await repeated(chat, 'А є щось у Дніпрі?', X5), 4);
+  assert.equal(await repeated(chat, 'Покажи ту, що найдешевша', X5), 4);
+  assert.equal(await repeated(await app.newChat(), 'Де та машина, що в Одесі?', {}), 5); // видачі ще не було
 
   // «Покажи ще» та інший порядок — теж пошук, хоча фільтри ті самі.
   const all = await app.newChat();
