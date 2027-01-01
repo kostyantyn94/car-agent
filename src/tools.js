@@ -102,6 +102,11 @@ function carIdAt(place, id, { list, lastSearch }) {
 
 async function resolveCar({ id, position: place }, turn, cars) {
   if (!id && !place) throw new ToolError('invalid_arguments', 'Передай position або id авто.');
+  // «А яка найдешевша?», «запиши на найдешевшу»: найдешевша з показаних — ще не найдешевша з усіх. Авто, назване номером чи ціною, це не стосується.
+  const isNamed = wordsIn(turn.userText).some((word) => positionOf(word) === place) || carsByPrice(turn.userText, turn.lastCars).length > 0;
+  if (!turn.searched && !isNamed && isBestHidden(turn)) {
+    throw new ToolError('sort_needed', `Показано лише частину знайденого, тож такого авто там може не бути. Спершу виклич search_cars із sort="${bestSort(turn.userText)}".`);
+  }
   const wanted = place ? carIdAt(place, id, turn) : id;
   if (id && id !== wanted) throw new ToolError('invalid_arguments', `id ${id} і номер ${place} — різні авто: під номером ${place} у видачі id ${wanted}. Передай лише id або лише position.`);
   const [car] = await cars.getMany([wanted]);
@@ -176,11 +181,6 @@ const handlers = {
   },
 
   async get_car(args, turn, cars) {
-    // «А яка найдешевша?»: найдешевша з показаних — ще не найдешевша з усіх. Авто, назване номером чи ціною, це не стосується.
-    const isNamed = wordsIn(turn.userText).some((word) => positionOf(word) === args.position) || carsByPrice(turn.userText, turn.lastCars).length > 0;
-    if (!turn.searched && !isNamed && isBestHidden(turn)) {
-      throw new ToolError('sort_needed', `Показано лише частину знайденого, тож такого авто там може не бути. Спершу виклич search_cars із sort="${bestSort(turn.userText)}".`);
-    }
     const car = await resolveCar(args, turn, cars);
     if (car.status !== 'active') throw new ToolError('car_sold', `Авто ${car.id} (${car.brand} ${car.model}, ${car.year}) уже продане.`);
     turn.details = [...turn.details.filter((c) => c.id !== car.id), car];

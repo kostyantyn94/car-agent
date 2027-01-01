@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { bestSort, cheaperLimit, isBestHidden, mayPointAtCar } from './filters.js';
-import { carIds, carLine, carName, price } from './render.js';
+import { carIds, carLine, carName, comparison, price } from './render.js';
 
 const RULES = `Ти — асистент, який допомагає підібрати вживане авто з бази оголошень. Відповідай українською, коротко.
 
@@ -47,6 +47,9 @@ export function describeState({ userText, filters, lastSearch, lastCars, discuss
     // Лише коли про це просять: в інших повідомленнях модель приймала це число за діючий фільтр.
     const limit = cheaperLimit(userText, lastCars);
     if (limit) lines.push(`«Дешевше» = price_to ${limit}`);
+    // «Запиши на найдешевшу»: хто з показаних дешевший, модель теж плутає.
+    const summary = !isPartial && bestSort(userText) && comparison(lastCars);
+    if (summary) lines.push(`Порівняння показаних. ${summary}`);
   } else {
     lines.push('ОСТАННЯ ВИДАЧА: ще не було');
   }

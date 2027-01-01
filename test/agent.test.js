@@ -512,6 +512,7 @@ test('«яка найдешевша?» після неповного списк�
   llm.script(call(['search_cars', { sort: 'cheapest' }]), say('Ось вони.'));
   assert.equal(ids(await chat.send('Покажи ту, що найдешевша'))[0], 139); // її не було серед показаних
   assert.match(state(), /Це лише частина знайденого.*sort="cheapest"/);
+  assert.doesNotMatch(state(), /Порівняння показаних/); // найдешевша з показаних — ще не найдешевша
   // Модель не послухалася й відкриває найдешевшу з показаних. Код не дає, доки вона не пошукає серед усіх.
   const other = await app.newChat();
   llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Ось перші.'));
@@ -519,7 +520,7 @@ test('«яка найдешевша?» після неповного списк�
   llm.script(call(['get_car', { position: 2 }]), say('Найдешевша — Toyota Corolla.'), call(['search_cars', { sort: 'cheapest' }]), call(['get_car', { id: 118 }]), say('Вона з Полтави.'));
   assert.deepEqual([first.includes(118), ids(await other.send('А яка найдешевша?'))[0]], [false, 118]);
   const outcomes = async (dialog) => (await dialog.steps()).filter((s) => s.type !== 'llm').map((s) => s.output.error?.code ?? s.name);
-  assert.deepEqual(await outcomes(other), ['search_cars', 'sort_needed', 'unverified_facts', 'search_cars', 'get_car']);
+  assert.deepEqual(await outcomes(other), ['search_cars', 'sort_needed', 'search_needed', 'search_cars', 'get_car']);
   assert.match((await other.steps()).find((s) => s.output.error?.code === 'sort_needed').output.error.message, /sort="cheapest"/);
   // Авто, яке користувач назвав номером, відкриваємо одразу.
   const compared = await app.newChat();
@@ -537,6 +538,50 @@ test('«яка найдешевша?» після неповного списк�
   llm.script(say('Яке саме авто?'));
   await chat.send('А яка найновіша?');
   assert.doesNotMatch(state(), /частина знайденого/); // чотири авто — це все, що знайдено
+  assert.match(state(), /Порівняння показаних\. Найдешевше: BMW X5, 2011 \(\$13 900\)\. Найновіше: BMW X5 \(F15\), 2014\./);
+  llm.script(say('Яке саме авто?'));
+  await chat.send('А яка там коробка?');
+  assert.doesNotMatch(state(), /Порівняння показаних/);
+});
+
+test('«запиши мене на найдешевшу» після неповного списку: заявка лише на найдешевшу з усіх', async () => {
+  const outcomes = async (dialog) => (await dialog.steps()).filter((s) => s.type !== 'llm').map((s) => s.output.error?.code ?? s.name).slice(1);
+  const open = async () => {
+    const chat = await app.newChat();
+    llm.script(call(['search_cars', { price_to: 20000 }]), say('Ось перші.'));
+    await chat.send('Покажи авто до 20 тисяч');
+    return chat;
+  };
+  // Модель записує на найдешевшу з п'яти показаних.
+  const chat = await open();
+  const phone = '0501234567';
+  llm.script(call(['create_viewing_request', { position: 2, phone }]), call(['search_cars', { sort: 'cheapest' }]), call(['create_viewing_request', { car_id: 139, phone }]));
+  const asked = await chat.send(`Запиши мене на найдешевшу, ${phone}`);
+  assert.match(asked.body.message.text, /Авто: Ford Focus, 2016, \$8 900 \(id 139\)/);
+  assert.deepEqual(await outcomes(chat), ['sort_needed', 'search_cars', 'create_viewing_request']);
+
+  // Модель одразу питає телефон. Просимо спершу пошукати, щоб далі йшлося про правильне авто.
+  const other = await open();
+  llm.script(say('Вкажіть, будь ласка, телефон.'), call(['search_cars', { sort: 'cheapest' }]), say('Вкажіть, будь ласка, телефон.'));
+  const answer = await other.send('Запиши мене на найдешевшу');
+  assert.deepEqual([ids(answer)[0], answer.body.message.text.startsWith('Вкажіть, будь ласка, телефон.')], [139, true]);
+  assert.deepEqual(await outcomes(other), ['search_needed', 'search_cars']);
+  assert.match((await other.steps()).find((s) => s.name === 'search_needed').output.message, /sort="cheapest"/);
+
+  // Не послухалася і вдруге: не сперечаємося.
+  const third = await open();
+  llm.script(say('Вкажіть, будь ласка, телефон.'), say('Вкажіть, будь ласка, номер телефону.'));
+  assert.equal((await third.send('Запиши мене на найдешевшу')).body.message.text, 'Вкажіть, будь ласка, номер телефону.');
+
+  // Відмова get_car — не результат пошуку.
+  const denied = await open();
+  llm.script(call(['get_car', { position: 2 }]), say('Вкажіть, будь ласка, телефон.'), say('Нічого не знайдено.'));
+  assert.match((await denied.send('Запиши мене на найдешевшу')).body.message.text, /^Не вдалося підтвердити/);
+
+  // Зауваження на останньому кроці: виправитися вже ніколи, але порожньої відповіді не буде.
+  const last = await open();
+  llm.script(...Array(5).fill(call(['get_car', { position: 2 }])), say('Вкажіть, будь ласка, телефон.'));
+  assert.match((await last.send('Запиши мене на найдешевшу')).body.message.text, /^Не вдалося підтвердити/);
 });
 
 test('«дай щось дешевше»: межу рахує код, а не модель', async () => {

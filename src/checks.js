@@ -1,4 +1,5 @@
 import { saysConfirm } from './confirmation.js';
+import { bestSort, isBestHidden } from './filters.js';
 import { brandKey, isKnownBrand, namesPosition, normalizePhone, PHONE_LIKE, phonesIn } from './normalize.js';
 import { bookingStatus } from './render.js';
 
@@ -16,6 +17,8 @@ const deniesCar = (sentence) => [...sentence.matchAll(NO_CAR)].some(([, word]) =
 const NOTHING_FOUND = /не знай(?:ден|ш)|(?<!\p{L})немає (?:жодн\p{L}+ )?(?:авто|машин|оголошень|варіантів)(?!\p{L})/iu;
 // Виклик відхилено ще до виконання. «Нічого не знайдено» після нього — неправда: пошуку не було.
 const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments|search_not_asked|sort_needed)$/;
+
+const UNCONFIRMED = 'Не вдалося підтвердити відповідь даними оголошень. Уточніть, будь ласка, марку, модель або бюджет.';
 
 // Повертає, що не так: код для трейсу, пояснення для моделі й текст на випадок, якщо вона не виправиться.
 export function findProblem(text, { turn, toolCalls, firstTry }) {
@@ -40,6 +43,15 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
     };
   }
 
+  // «Запиши мене на найдешевшу», а показано лише частину: модель питала телефон, а потім записувала на найдешевшу з показаних.
+  if (firstTry && !turn.searched && isBestHidden(turn)) {
+    return {
+      code: 'search_needed',
+      message: `Показано лише частину знайденого. Перш ніж відповідати чи питати телефон, виклич search_cars із sort="${bestSort(turn.userText)}".`,
+      fallback: UNCONFIRMED,
+    };
+  }
+
   // Факти — лише з інструментів цього ходу, фільтрів і створених заявок. Минулі відповіді й слова користувача не рахуються:
   // по пам'яті модель плутає дані, а на «правда, що пробіг 90 000?» просто погоджується.
   const sources = [turn.filters, turn.requests, ...toolCalls.map((call) => call.result)].map((source) => JSON.stringify(source));
@@ -53,7 +65,7 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
     return {
       code: 'unverified_facts',
       message: `Цього немає в результатах інструментів: ${[...unknown, claim].filter(Boolean).join(', ')}. ${hint}`,
-      fallback: 'Не вдалося підтвердити відповідь даними оголошень. Уточніть, будь ласка, марку, модель або бюджет.',
+      fallback: UNCONFIRMED,
     };
   }
 
