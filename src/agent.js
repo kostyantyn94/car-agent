@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { composeAnswer } from './answer.js';
 import { findProblem } from './checks.js';
 import { keepsWaiting } from './confirmation.js';
+import { carsByPrice } from './filters.js';
 import { MalformedResponse } from './llm.js';
 import { buildMessages, describeState } from './prompt.js';
 import { runTool, toolDefinitions } from './tools.js';
@@ -36,6 +37,13 @@ export async function runAgent({ llm, cars, trace, turn, history, maxSteps, dead
   if (turn.confirmed) {
     await callTool('create_viewing_request', JSON.stringify({ car_id: turn.pending.car.id, phone: turn.pending.phone }));
     return composeAnswer(turn);
+  }
+
+  // «Та, що десь за 15к»: яке це авто, код уже знайшов, тож відкриває його сам. Модель шукала б заново з новою межею ціни.
+  for (const { id } of carsByPrice(turn.userText, turn.lastCars)) {
+    const call = { id: `price_${id}`, type: 'function', function: { name: 'get_car', arguments: JSON.stringify({ id }) } };
+    const result = await callTool(call.function.name, call.function.arguments);
+    messages.push({ role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
   }
 
   for (let step = 1; step <= maxSteps && badAnswers < MAX_BAD_ANSWERS; step += 1) {

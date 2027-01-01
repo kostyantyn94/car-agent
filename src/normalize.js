@@ -106,6 +106,8 @@ export function mentions(text, { brand, model }) {
   return Boolean(brand) && words.some((word) => brandKey(word) === brandKey(brand));
 }
 
+export const namesBrand = (text) => wordsIn(text).some((word) => isKnownBrand(brandKey(word)));
+
 // Назва для показу: «x5» → «X5», «cr-v» → «CR-V», «a6 allroad» → «A6 Allroad».
 export const displayModel = (name) =>
   name
