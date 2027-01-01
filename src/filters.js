@@ -97,17 +97,28 @@ const THAT_CAR = new RegExp(THAT, 'iu');
 const SIGN = /(?:(?:[сзц]ьк|бензинов|дизельн|гібридн|електричн)(?:а|у|ою|ої|ій)|(?:(?<!иче)[сц]к|бензинов|дизельн|гибридн|электрическ)(?:ая|ой|ую))(?!\p{L})/iu; // «що там з київською?»
 const PLACE = /(?<!\p{L})(?:з|із|зі|в|у|из|с) [А-ЯІЇЄҐ]\p{Ll}/u; // «BMW з Одеси»
 export const mayPointAtCar = (text) => [THAT_CAR, SIGN, PLACE].some((words) => words.test(text));
-// «Найдешевша», «самая новая», «з найменшим пробігом»: у якому порядку таке авто перше.
+// «Найдешевша», «самая новая», «з найменшим пробігом»: у якому порядку таке авто перше, тобто має найменше значення.
 const BEST = {
-  cheapest: 'деш[её]в|(?:мень?ш|ни[жз])\\p{L}* (?:цін|цен)', most_expensive: 'доро', newest: 'нов|св[іе]ж|молод', lowest_mileage: 'мень?ш|мал|ни[жз]',
+  cheapest: ['деш[её]в|(?:мень?ш|ни[жз])\\p{L}* (?:цін|цен)', (car) => car.price_usd],
+  most_expensive: ['доро', (car) => -car.price_usd],
+  newest: ['нов|св[іе]ж|молод', (car) => -car.year],
+  lowest_mileage: ['мень?ш|мал|ни[жз]', (car) => Math.max(car.mileage_km ?? 0, car.mileage_claimed_km ?? 0) || Infinity], // як у cars.js: з двох пробігів гірший, невідомий — останній
 };
-export const bestSort = (text) => Object.keys(BEST).find((sort) => new RegExp(`(?<!\\p{L})(?:на[йи]|сам\\p{L}{2,3} )(?:${BEST[sort]})`, 'iu').test(text));
+export const bestSort = (text) => Object.keys(BEST).find((sort) => new RegExp(`(?<!\\p{L})(?:на[йи]|сам\\p{L}{2,3} )(?:${BEST[sort][0]})`, 'iu').test(text));
 // «А яка найдешевша?», а показано лише частину знайденого: серед показаних її може й не бути, якщо порядок інший.
 export function isBestHidden({ userText, lastCars, lastSearch }) {
   const best = bestSort(userText);
   const isPartial = lastCars.length === PAGE_SIZE || lastSearch?.page > 1;
   const isOnTop = lastSearch?.page === 1 && lastSearch.sort === best;
   return Boolean(best) && isPartial && !isOnTop;
+}
+// Якщо ж показано все, найдешевшу знаходить код. «Найдешевша Audi» — не про BMW зі списку.
+export function bestCars({ userText, lastCars, lastSearch }) {
+  const sort = bestSort(userText);
+  if (!sort || isBestHidden({ userText, lastCars, lastSearch })) return [];
+  const named = namedCars(userText, lastCars);
+  const values = named.map(BEST[sort][1]);
+  return named.filter((_, i) => values[i] === Math.min(...values));
 }
 // «Та, що в Харкові»: авто вибирають із показаних, а умов пошуку не називають. «Найдешевшої» серед показаних може й не бути.
 export const choosesCar = (text) => THAT_CAR.test(text) && !bestSort(text) && !limitWords(text).length;

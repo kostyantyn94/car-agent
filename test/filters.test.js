@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestSort, cancelledByUser, carsByPrice, cheaperLimit, choosesCar, isBestHidden, mayPointAtCar, mergeFilters, notAsked } from '../src/filters.js';
+import { bestCars, bestSort, cancelledByUser, carsByPrice, cheaperLimit, choosesCar, isBestHidden, mayPointAtCar, mergeFilters, notAsked } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -225,6 +225,17 @@ test('«найдешевшої» серед показаних може не б�
   for (const shown of [[5, 1], [1, 2], [5, 2, 'cheapest']]) assert.equal(isHidden('А яка найдешевша?', ...shown), true, String(shown));
   for (const shown of [[4, 1], [0], [5, 1, 'cheapest']]) assert.equal(isHidden('А яка найдешевша?', ...shown), false, String(shown)); // показано все або вона перша
   assert.deepEqual([isHidden('А яка найновіша?', 5, 1), isHidden('А яка найновіша?', 2, 2), isHidden('З найменшим пробігом?', 5, 1), isHidden('А яка там коробка?', 5, 1)], [false, true, true, false]);
+
+  const shown = [
+    { id: 1, brand: 'BMW', model: 'X5', year: 2014, price_usd: 19800, mileage_km: 187000 },
+    { id: 2, brand: 'Skoda', model: 'Octavia', year: 2011, price_usd: 13900, mileage_km: null },
+    { id: 3, brand: 'BMW', model: '320d', year: 2014, price_usd: 15400, mileage_km: 62000, mileage_claimed_km: 262000 }, // рахуємо гірший
+  ];
+  for (const [text, ...best] of [
+    ['Запиши мене на найдешевшу', 2], ['Розкажи про найдорожчу', 1], ['А яка найновіша?', 1, 3], ['Та, що з найменшим пробігом', 1],
+    ['А який найдешевший BMW?', 3], ['Порівняй перший з найдешевшою Audi A6'], ['А яка там коробка?'],
+  ]) assert.deepEqual(bestCars({ userText: text, lastCars: shown, lastSearch: { page: 1, sort: 'newest' } }).map((car) => car.id), best, text);
+  assert.deepEqual(bestCars({ userText: 'А яка найдешевша?', lastCars: shown, lastSearch: { page: 2, sort: 'newest' } }), []); // попередньої сторінки тут немає
 
   const cars = [{ price_usd: 19800 }, { price_usd: 13900 }, { price_usd: 15400 }];
   for (const text of ['Дай щось дешевше', 'А дешевші є?', 'Подешевле есть?', 'дешёвле', 'Трохи дешевше', 'А тепер Audi A6, тільки дешевше']) assert.equal(cheaperLimit(text, cars), 13899, text);

@@ -512,7 +512,7 @@ test('«яка найдешевша?» після неповного списк�
   llm.script(call(['search_cars', { sort: 'cheapest' }]), say('Ось вони.'));
   assert.equal(ids(await chat.send('Покажи ту, що найдешевша'))[0], 139); // її не було серед показаних
   assert.match(state(), /Це лише частина знайденого.*sort="cheapest"/);
-  assert.doesNotMatch(state(), /Порівняння показаних/); // найдешевша з показаних — ще не найдешевша
+  assert.doesNotMatch(state(), /серед показаних/); // найдешевша з показаних — ще не найдешевша
   // Модель не послухалася й відкриває найдешевшу з показаних. Код не дає, доки вона не пошукає серед усіх.
   const other = await app.newChat();
   llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Ось перші.'));
@@ -538,10 +538,10 @@ test('«яка найдешевша?» після неповного списк�
   llm.script(say('Яке саме авто?'));
   await chat.send('А яка найновіша?');
   assert.doesNotMatch(state(), /частина знайденого/); // чотири авто — це все, що знайдено
-  assert.match(state(), /Порівняння показаних\. Найдешевше: BMW X5, 2011 \(\$13 900\)\. Найновіше: BMW X5 \(F15\), 2014\./);
+  assert.match(state(), /^Перше в порядку newest серед показаних: id=102 BMW X5 \(F15\), 2014$/m);
   llm.script(say('Яке саме авто?'));
-  await chat.send('А яка там коробка?');
-  assert.doesNotMatch(state(), /Порівняння показаних/);
+  await chat.send('Порівняй перший з найдешевшою Audi A6');
+  assert.doesNotMatch(state(), /серед показаних/); // Audi серед показаних немає
 });
 
 test('«запиши мене на найдешевшу» після неповного списку: заявка лише на найдешевшу з усіх', async () => {
@@ -567,6 +567,16 @@ test('«запиши мене на найдешевшу» після непов�
   assert.deepEqual([ids(answer)[0], answer.body.message.text.startsWith('Вкажіть, будь ласка, телефон.')], [139, true]);
   assert.deepEqual(await outcomes(other), ['search_needed', 'search_cars']);
   assert.match((await other.steps()).find((s) => s.name === 'search_needed').output.message, /sort="cheapest"/);
+
+  // Показано все. Яке авто найдешевше, код знає, навіть якщо модель його не назвала: телефон прийде вже наступним повідомленням.
+  const full = await app.newChat();
+  llm.script(call(['search_cars', X5]), say('Є чотири.'));
+  await full.send('Знайди BMW X5 до 20 тисяч');
+  llm.script(say('Вкажіть, будь ласка, телефон.'));
+  await full.send('Запиши мене на найдешевшу');
+  llm.script(call(['create_viewing_request', { car_id: 106, phone }]));
+  await full.send(phone);
+  assert.match(llm.requests[0].messages[0].content, /^Щойно йшлося про: id=106 BMW X5, 2011$/m);
 
   // Не послухалася і вдруге: не сперечаємося.
   const third = await open();

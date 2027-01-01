@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isQuestion, sentences, unknownNumbers } from './checks.js';
+import { bestCars } from './filters.js';
 import { namesPosition, positionOf, wordsIn } from './normalize.js';
 import { bookingText, carLine, carName, comparison, describeSearch, summaryLine } from './render.js';
 
@@ -30,7 +31,9 @@ export function composeAnswer({ userText, list, details: opened, summaries, book
   const isNamed = (car) => car.status !== 'sold' && new RegExp(`id\\W{0,2}${car.id}(?!\\d)`, 'i').test(text);
   const named = facts.length ? [] : [...lastCars, ...discussed, ...requests.map((request) => request.car)].filter(isNamed);
   const cars = unique([...listCars, ...details, ...named]);
-  const about = details.length ? details : cars; // «порівняй перший з найдешевшою Audi»: видача Audi поруч — лише крок до відповіді
+  // «Порівняй перший з найдешевшою Audi»: видача Audi поруч — лише крок до відповіді.
+  // «Запиши на найдешевшу» → «Вкажіть телефон»: модель авто не назвала, але йдеться саме про нього.
+  const about = [details, cars].find((found) => found.length) ?? bestCars({ userText, lastCars, lastSearch });
   // Після «Порівняй перший з найдешевшою Audi» перший у видачі вже інший. Тому в історії називаємо авто, про які була відповідь.
   const forModel = details.length ? [comment, `Показано докладно: ${details.map(carName).join(' і ')}.`] : [comment || facts.join('\n\n')];
   return {
