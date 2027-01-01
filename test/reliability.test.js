@@ -95,19 +95,23 @@ test('«перший» — з видачі, яку користувач бачи
 
 test('клієнт скасував зайву копію: наступне таке саме повідомлення не губиться', async () => {
   const chat = await app.newChat();
-  llm.script(slow(150, say('Раз.')));
+  let release = llm.hold();
+  llm.script(say('Раз.'));
   const first = chat.send('покажи ще');
   await llm.called;
-  await assert.rejects(chat.send('покажи ще', { signal: AbortSignal.timeout(50) }));
+  await chat.leave('покажи ще', AbortSignal.timeout(50));
+  release();
   assert.equal((await first).body.message.text, 'Раз.'); // відповідь на першу копію дійшла
   llm.script(say('Два.'));
   assert.equal((await chat.send('покажи ще')).body.message.text, 'Два.');
 
   // Скасовано обидві копії: відповіді ніхто не бачив, тому третя отримує її ж.
   const lost = await app.newChat();
-  llm.script(slow(150, say('Три.')));
+  release = llm.hold();
+  llm.script(say('Три.'));
   await sendAndLeave(lost, llm, 'покажи ще');
-  await assert.rejects(lost.send('покажи ще', { signal: AbortSignal.timeout(50) }));
+  await lost.leave('покажи ще', AbortSignal.timeout(50));
+  release();
   await stored(lost);
   await sleep(50); // друга копія дочекалася замка
   assert.equal((await lost.send('покажи ще')).body.message.text, 'Три.');
