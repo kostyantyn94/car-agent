@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { mayPointAtCar } from './filters.js';
+import { PAGE_SIZE } from './cars.js';
+import { asksForBest, mayPointAtCar } from './filters.js';
 import { carIds, carLine, carName, price } from './render.js';
 
 const RULES = `Ти — асистент, який допомагає підібрати вживане авто з бази оголошень. Відповідай українською, коротко.
@@ -38,10 +39,12 @@ export function describeState({ userText, filters, lastSearch, lastCars, discuss
   if (lastCars.length) {
     // «Та, що в Одесі»: щоб вибрати, моделі потрібні дані авто. В інших повідомленнях їх не даємо: на «У яких містах вони?»
     // вона відповідала просто звідси, не відкривши авто.
-    const isPointing = mayPointAtCar(userText);
+    const isPartial = asksForBest(userText) && lastCars.length === PAGE_SIZE;
+    const isPointing = mayPointAtCar(userText) && !isPartial;
     const describe = (car) => (isPointing ? carLine(car) : `${carName(car)}, ${price(car.price_usd)}`);
     lines.push(`ОСТАННЯ ВИДАЧА (порядок ${lastSearch.sort}):`, ...lastCars.map((car, i) => `${i + 1}. id=${car.id} ${describe(car)}`));
     if (isPointing) lines.push('Якщо користувач вказує на авто з цієї видачі, пошук не потрібен: передай id авто.');
+    if (isPartial) lines.push('Це лише частина знайденого: найдешевшого, найновішого чи авто з найменшим пробігом серед них може не бути. Спершу виклич search_cars із sort.');
     // Лише коли про це просять: в інших повідомленнях модель приймала це число за діючий фільтр.
     if (/(?<!най|сам\p{L}+ )дешев/iu.test(userText)) lines.push(`«Дешевше» = price_to ${Math.min(...lastCars.map((car) => car.price_usd)) - 1}`);
   } else {

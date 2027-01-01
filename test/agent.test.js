@@ -501,6 +501,25 @@ test('«та, що десь за 15к»: авто з видачі відкрив
   assert.deepEqual((await errors()).slice(-2), ['search_not_asked', 'search_not_asked']);
 });
 
+test('«яка найдешевша?» після неповного списку: модель знає, що бачить лише його частину', async () => {
+  const chat = await app.newChat();
+  const state = () => llm.requests[0].messages[0].content;
+  llm.script(call(['search_cars', { price_to: 20000 }]), say('Ось перші.'));
+  await chat.send('Покажи авто до 20 тисяч');
+  llm.script(call(['search_cars', { sort: 'cheapest' }]), say('Ось вони.'));
+  assert.equal(ids(await chat.send('Покажи ту, що найдешевша'))[0], 139); // її не було серед показаних
+  assert.match(state(), /Це лише частина знайденого/);
+  llm.script(say('Яке саме авто?'));
+  await chat.send('А яка там коробка?');
+  assert.doesNotMatch(state(), /частина знайденого/);
+
+  llm.script(call(['search_cars', { ...X5, clear_filters: ['all'] }]), say('Є чотири.'));
+  await chat.send('Почнімо заново: BMW X5 до 20 тисяч');
+  llm.script(say('Яке саме авто?'));
+  await chat.send('А яка найновіша?');
+  assert.doesNotMatch(state(), /частина знайденого/); // чотири авто — це все, що знайдено
+});
+
 test('слова схожі на вказівку, а потрібен новий пошук', async () => {
   const chat = await app.newChat();
   llm.script(call(['search_cars', { price_to: 15000 }]), say('Ось що є.'));
