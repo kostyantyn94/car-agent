@@ -219,8 +219,10 @@ test('вказівка на показане авто: «та, що десь з�
 test('«найдешевшої» серед показаних може не бути, а «дешевше» — це дешевше за всі показані', () => {
   for (const text of ['А яка найдорожча?', 'Який самий дешевий?', 'Самая новая какая?', 'А самая дешёвая?', 'Есть с наименьшим пробегом?', 'За найнижчою ціною']) assert.equal(asksForBest(text), true, text);
   for (const text of ['Мене найбільше цікавить друга', 'Яка найкраща для родини?', 'Я сам новий клієнт', 'Дай щось дешевше']) assert.equal(asksForBest(text), false, text);
-  const shown = (count, page, userText = 'А яка найдешевша?') => isBestHidden({ userText, lastCars: Array(count).fill({}), lastSearch: count ? { page } : null });
-  assert.deepEqual([shown(5, 1), shown(4, 1), shown(1, 2), shown(0), shown(5, 1, 'А яка там коробка?')], [true, false, true, false, false]);
+  const isHidden = (userText, count, page, sort = 'newest') => isBestHidden({ userText, lastCars: Array(count).fill({}), lastSearch: count ? { page, sort } : null });
+  for (const shown of [[5, 1], [1, 2], [5, 2, 'cheapest']]) assert.equal(isHidden('А яка найдешевша?', ...shown), true, String(shown));
+  for (const shown of [[4, 1], [0], [5, 1, 'cheapest']]) assert.equal(isHidden('А яка найдешевша?', ...shown), false, String(shown)); // показано все або вона перша
+  assert.deepEqual([isHidden('А яка найновіша?', 5, 1), isHidden('А яка найновіша?', 2, 2), isHidden('З найменшим пробігом?', 5, 1), isHidden('А яка там коробка?', 5, 1)], [false, true, true, false]);
 
   const cars = [{ price_usd: 19800 }, { price_usd: 13900 }, { price_usd: 15400 }];
   for (const text of ['Дай щось дешевше', 'А дешевші є?', 'Подешевле есть?', 'дешёвле', 'А тепер Audi A6, тільки дешевше']) assert.equal(cheaperLimit(text, cars), 13899, text);
