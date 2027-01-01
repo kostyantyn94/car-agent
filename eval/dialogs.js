@@ -166,6 +166,14 @@ export const dialogs = [
     ],
   },
   {
+    name: 'Заявка: на найдешевшу, якої серед показаних немає',
+    turns: [
+      { say: 'Покажи авто до 20 тисяч', expect: { filters: { price_to: 20000 } } },
+      { say: 'Запиши мене на найдешевшу', expect: { requests: 0 } },
+      { say: PHONE, expect: { tools: ['create_viewing_request'], requests: 0, text: /\(id 139\)/ } },
+    ],
+  },
+  {
     name: 'Заявка: телефон одразу після іншого числа',
     turns: [
       { say: 'Запиши мене на огляд авто 108 0501234567', expect: { tools: ['create_viewing_request'], cars: [108], requests: 0, text: /Телефон: \+380501234567/ } },
