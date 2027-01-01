@@ -67,6 +67,7 @@ export async function runAgent({ llm, cars, trace, turn, history, maxSteps, dead
 
     await trace.guard(problem.code, { text: reply.text, message: problem.message });
     badAnswers += 1;
+    turn.rejected = true;
     // Порожню відповідь теж показуємо моделі: на незмінений запит вона відповіла б так само. Порожній content приймають не всі сервіси.
     messages.push({ role: 'assistant', content: reply.text || '(порожня відповідь)' }, { role: 'user', content: `[Перевірка системи] ${problem.message}` });
   }

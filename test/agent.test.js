@@ -497,6 +497,11 @@ test('«та, що десь за 15к»: авто з видачі відкрив
   assert.deepEqual(ids(await chat.send('Меня интересует та, что в Харькове')), [106]);
   assert.equal((await errors()).at(-1), 'search_not_asked');
   assert.match(state(), /4\. id=106 BMW X5, 2011 — \$13 900, .*Харків/);
+  // Такого авто у видачі немає. Перевірка просить викликати інструмент, тож той самий пошук уже дозволено.
+  const absent = say('Немає BMW X5 у Полтаві.');
+  llm.script(call(['search_cars', X5]), absent, call(['search_cars', X5]), absent);
+  assert.match((await chat.send('Розкажи про ту, що в Полтаві')).body.message.text, /^Немає BMW X5 у Полтаві\.\n\n1\. BMW X5/);
+  assert.deepEqual((await errors()).slice(-2), ['search_not_asked', undefined]);
 });
 
 test('«яка найдешевша?» після неповного списку: модель знає, що бачить лише його частину', async () => {
@@ -535,13 +540,11 @@ test('слова схожі на вказівку, а потрібен нови�
   assert.deepEqual(await filtersAfter('А та BMW X5, що за 20 тисяч?', { brand: 'BMW', model: 'X5', price_to: 20000 }), { brand: 'bmw', model: 'x5', price_to: 20000 }); // такої у видачі вже немає
 
   // Авто не вибрали, або серед показаних його може й не бути: повторити пошук можна.
-  const repeated = async (dialog, text, args) => {
+  for (const [dialog, text, args] of [[chat, 'А є щось у Дніпрі?', X5], [chat, 'Покажи ту, що найдешевша', X5], [await app.newChat(), 'Де та машина, що в Одесі?', {}]]) {
     llm.script(call(['search_cars', args]), say('Ось вони.'));
-    return ids(await dialog.send(text)).length;
-  };
-  assert.equal(await repeated(chat, 'А є щось у Дніпрі?', X5), 4);
-  assert.equal(await repeated(chat, 'Покажи ту, що найдешевша', X5), 4);
-  assert.equal(await repeated(await app.newChat(), 'Де та машина, що в Одесі?', {}), 5); // видачі ще не було
+    await dialog.send(text);
+    assert.equal((await dialog.steps()).findLast((s) => s.name === 'search_cars').output.error, undefined, text);
+  }
 
   // «Покажи ще» та інший порядок — теж пошук, хоча фільтри ті самі.
   const all = await app.newChat();
