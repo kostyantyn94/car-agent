@@ -14,7 +14,6 @@ const MAX_ANSWER_CHARS = 4000;
 // Один хід агента: від повідомлення користувача до відповіді. Модель вирішує, що викликати.
 // Код виконує виклики, рахує кроки, перевіряє фінальний текст і додає до нього факти.
 export async function runAgent({ llm, cars, trace, turn, history, maxSteps, deadline }) {
-  const messages = buildMessages(describeState(turn), history, turn.userText);
   const toolCalls = [];
   let badAnswers = 0;
   let problem;
@@ -39,12 +38,11 @@ export async function runAgent({ llm, cars, trace, turn, history, maxSteps, dead
     return composeAnswer(turn);
   }
 
-  // «Та, що десь за 15к»: яке це авто, код уже знайшов, тож відкриває його сам. Модель шукала б заново з новою межею ціни.
-  for (const { id } of carsByPrice(turn.userText, turn.lastCars)) {
-    const call = { id: `price_${id}`, type: 'function', function: { name: 'get_car', arguments: JSON.stringify({ id }) } };
-    const result = await callTool(call.function.name, call.function.arguments);
-    messages.push({ role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
-  }
+  // «Та, що десь за 15к»: яке це авто, вже знайшов код, тож сам його й відкриває. Модель шукала б заново з новою межею ціни.
+  const opened = [];
+  for (const { id } of carsByPrice(turn.userText, turn.lastCars)) opened.push(await callTool('get_car', JSON.stringify({ id })));
+  const note = opened.length ? `\n\n[Система] Ціною користувач указав на авто з ОСТАННЬОЇ ВИДАЧІ. get_car уже виконано: ${JSON.stringify(opened)}` : '';
+  const messages = buildMessages(describeState(turn), history, turn.userText + note);
 
   for (let step = 1; step <= maxSteps && badAnswers < MAX_BAD_ANSWERS; step += 1) {
     const isLastStep = step === maxSteps;

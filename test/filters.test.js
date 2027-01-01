@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asksForBest, cancelledByUser, carsByPrice, mayPointAtCar, mergeFilters, notAsked, saysThat } from '../src/filters.js';
+import { asksForBest, cancelledByUser, carsByPrice, mayPointAtCar, mergeFilters, notAsked } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -175,30 +175,40 @@ test('вказівка на показане авто: «та, що десь з�
     ['мене більше цікавить машина бмв та що за 21к', 102], ['Мене більше цікавить та BMW, що десь за 15к', 103], ['та, що за 17900', 101], ['А розкажи про ту за 14 тисяч', 106],
     ['А той, що коштує 15400?', 103], ['ту X5, яка в Києві десь за 18 тисяч', 101], ['Запиши на огляд тієї, що за 15к', 103], ['Цікавить ця, що за 15к', 103],
     ['Меня интересует та, которая за $15 000', 103], ['та, що за 17,9 тис.', 101], ['ту за 17 900, мій номер 050 123 45 67', 101], ['ту за 15 400 0671234567', 103],
+    ['та шо за 15к', 103], ['ту тачку за 15к покажи', 103], ['який пробіг у тієї за 15 400', 103], ['та, що по ціні 15400', 103],
     ['Порівняй ту за 14 тисяч і ту за 18 тисяч', 106, 101],
-  ]) assert.deepEqual([ids(text), saysThat(text)], [expected, true], text);
+    ['Розкажи трохи більше про ту, що за 15к', 103], ['Порівняй ту, що за 15к, з найдешевшою Audi A6', 103],
+  ]) assert.deepEqual([ids(text), mayPointAtCar(text)], [expected, true], text);
+
+  // Ціна, якою вказали на авто, новою межею не стає. А число, назване окремо, стає.
+  const ignored = (userText, changes) => notAsked(changes, [], { price_to: 20000 }, { userText, userTexts: ['до 20 тисяч', userText], lastCars: cars });
+  for (const text of ['Розкажи про ту за 14 тисяч', 'та BMW, що за 14к', 'Цікавить та, що за 14 000$', 'ту, ціною 14 тис. дол.']) assert.deepEqual(ignored(text, { price_to: 14000, price_from: 13000 }), ['price_from', 'price_to'], text);
+  for (const text of ['А до 14 тисяч є?', 'Ту саму модель, але за 14 тисяч', 'Порівняй ту, що за 15к, з авто до 14 тисяч']) assert.deepEqual(ignored(text, { price_to: 14000 }), [], text);
 
   // Список із різних марок: названа марка важливіша за ціну. А якщо ціна однакова, підходять обидва.
   const mixed = [car(121, 'Skoda', 'Octavia', 13600), car(135, 'Kia', 'Sportage', 16200), car(126, 'Volkswagen', 'Passat', 17900), car(101, 'BMW', 'X5', 17900), car(107, 'BMW', '520', 19200)];
   for (const [text, ...expected] of [
     ['та Шкода, що десь за 15к', 121], ['А та Kia, що десь за 17500?', 135], ['та BMW X5, що за 19к', 101], ['цікавить бмв, та що за 19к', 107], ['та, що за 17900', 126, 101],
-    ['порівняй ту BMW за 19к і ту Шкоду за 14к', 107, 121], ['та Audi, що за 17к'],
+    ['порівняй ту BMW за 18к і ту Kia за 17200', 101, 135], ['та Audi, що за 17к'],
   ]) assert.deepEqual(ids(text, mixed), expected, text);
 
   // Вказує на авто, але не ціною.
   for (const text of [
     'Розкажи про ту, що в Одесі', 'Давай по тій, що в Одесі', 'Меня интересует та, что в Харькове', 'Та, що десь 2012 року', 'та, що десь 14-го року', 'Та, що за 40 тисяч', 'Покажи ту, що до 15 тисяч',
     'Той, що проїхав десь 200 тисяч', 'Запиши мене на ту, по 0501234567', 'Запиши мене на ту. За 15 тисяч беру', 'Той дорогий, є щось за 15 тисяч?', 'Ту не хочу, покажи за 15 тисяч',
-  ]) assert.deepEqual([ids(text), saysThat(text)], [[], true], text);
+    'Розкажи про ту, що дорожча за 18к', 'А той дешевший за 15 тисяч?', 'та, що за 15 хвилин їзди від мене', 'та, що за 15 км від Києва',
+    'ту за 20к не хочу, покажи дешевші', 'Та, що за 18к, задорога', // про ціну йдеться ще раз: це вже пошук
+  ]) assert.deepEqual([ids(text), mayPointAtCar(text)], [[], true], text);
 
   // Новий пошук: слово «та» тут сполучник або йдеться про інші авто.
   for (const text of [
     'А до 15к є?', 'Покажи BMW за 15 тисяч', 'Дизель та автомат за 15 тисяч', 'BMW та Audi за 15 тисяч', 'Тоді до 30 тисяч', 'Потрібне авто для міста та щоб за 15 тисяч', 'Ні, тому що за 15 тисяч дорого',
     'Ту саму модель, але за 15 тисяч', 'Той же X5, але за 15 тисяч', 'Тот же X5, но за 15 тысяч', 'Є щось дешевше за ту, що за 15к?', 'А щось краще за ту за 15к?', 'Дешевше, ніж та, що за 15к', 'Ця дорога, є щось за 15 тисяч?',
-  ]) assert.deepEqual([ids(text), saysThat(text)], [[], false], text);
+    'Є дорожчі за ту, що за 15к?', 'У ту ціну, за 15к, є Audi?', 'А в тій ціні за 15к?', 'та давай за 15к', 'та є щось за 15 тисяч?', 'таку ж за 15к', 'ту ж саму за 15к',
+  ]) assert.deepEqual([ids(text), mayPointAtCar(text)], [[], false], text);
 
-  for (const text of ['Покажи ту, що найдешевша', 'Цікавить та, що з найменшим пробігом', 'Покажи ту, что самая дешевая']) assert.deepEqual([saysThat(text), asksForBest(text), mayPointAtCar(text)], [false, true, true], text);
-  for (const text of ['Що там з київською?', 'А бензинова яка?', 'Запиши мене на львівську', 'Розкажи про BMW з Одеси', 'А є щось у Дніпрі?']) assert.deepEqual([saysThat(text), mayPointAtCar(text)], [false, true], text);
+  for (const text of ['Покажи ту, що найдешевша', 'Цікавить та, що з найменшим пробігом', 'Покажи ту, что самая дешевая']) assert.deepEqual([asksForBest(text), mayPointAtCar(text)], [true, true], text);
+  for (const text of ['Що там з київською?', 'А бензинова яка?', 'Запиши мене на львівську', 'Розкажи про BMW з Одеси', 'А є щось у Дніпрі?']) assert.deepEqual([asksForBest(text), mayPointAtCar(text)], [false, true], text);
   for (const text of ['У яких містах вони продаються?', 'А дизельні є?', 'Дизель та автомат', 'А яка там коробка?', 'А скільки вона проїхала?', 'Порівняй перший і третій', 'BMW з пробігом до 150 тисяч']) assert.equal(mayPointAtCar(text), false, text);
 });
 

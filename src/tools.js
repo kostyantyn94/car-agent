@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { cancelledByUser, carsByPrice, FILTER_KEYS, limitWords, mergeFilters, namesNumber, notAsked, saysThat } from './filters.js';
+import { cancelledByUser, carsByPrice, FILTER_KEYS, limitWords, mergeFilters, namesNumber, notAsked } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
 import { carIds, comparison, emptyAdvice, mileage } from './render.js';
@@ -141,17 +141,10 @@ const handlers = {
     if (turn.discussed.length && ignored.includes('brand') && !showMore && !isSorting && isDeepStrictEqual(filters, turn.filters)) {
       throw new ToolError('search_not_asked', `Пошуку не було: користувач його не просив. Щойно йшлося про ${carIds(turn.discussed)}. Відкрий потрібні авто через get_car з id.`);
     }
-    // «Та, що в Одесі» — авто з видачі, а модель шукає те саме ще раз або робить із прикмети нову умову.
-    // Слова могли означати й інше, тому перепитуємо її лише раз. А якщо авто за ціною вже відкрив код, той самий пошук зайвий завжди.
-    const isShown = turn.lastCars.some((car) => (!filters.brand || filters.brand === brandKey(car.brand)) && (!filters.model || mentions(filters.model, car)));
-    const isNew = Object.entries(filters).some(([key, value]) => value !== turn.filters[key]);
-    const isOpened = !isNew && carsByPrice(turn.userText, turn.lastCars).length > 0;
-    const isOtherOrder = newSort && newSort !== turn.lastSearch?.sort;
-    if (saysThat(turn.userText) && isShown && !showMore && !isOtherOrder && !turn.list && (isOpened || !turn.askedAgain)) {
-      turn.askedAgain = true;
-      throw new ToolError('search_not_asked', isOpened
-        ? 'Пошуку не було: ціною користувач указав на авто з ОСТАННЬОЇ ВИДАЧІ. Його дані ти вже маєш, відповідай за ними.'
-        : 'Пошуку не було: схоже, користувач говорить про авто з ОСТАННЬОЇ ВИДАЧІ. Тоді виклич get_car з його id. Якщо ж він просить інші авто, повтори цей виклик.');
+    // «Та BMW, що десь за 21к»: це авто з видачі, код його вже відкрив. Якщо нових умов немає, то й шукати нічого.
+    const isNew = newSort || Object.entries(filters).some(([key, value]) => value !== turn.filters[key]);
+    if (!isNew && !showMore && carsByPrice(turn.userText, turn.lastCars).length) {
+      throw new ToolError('search_not_asked', 'Пошуку не було: ціною користувач указав на авто з ОСТАННЬОЇ ВИДАЧІ. Його дані ти вже маєш, відповідай за ними.');
     }
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову чи назване ним число.
     // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.

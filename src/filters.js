@@ -33,8 +33,9 @@ export const cancelledByUser = (text) => CANCELLED.filter(({ pattern }) => patte
 // саме про неї («дешевше», «не старше 10 років»). А якщо він назвав авто, то й скасування — лише разом зі згадкою про умови.
 const LIMITS = ['year_from', 'year_to', 'price_from', 'price_to', 'mileage_to'];
 const CONDITIONS = [...LIMITS, 'fuel'];
+const PRICE_WORDS = /(?<!\p{L}|сам\p{L}+ )(?:бюджет|цін|цен(?!т)|вартіст|стоимост|грош|деньг|гр(?:н|ив)|забагат|допла[тч]|(?:на|до)кин|(?:по|не|за)?(?:дешев|дорог|дорож(?:ч|е(?!й))))/iu;
 const LIMIT_WORDS = [
-  [/(?<!\p{L}|сам\p{L}+ )(?:бюджет|цін|цен(?!т)|вартіст|стоимост|грош|деньг|гр(?:н|ив)|забагат|допла[тч]|(?:на|до)кин|(?:по|не|за)?(?:дешев|дорог|дорож(?:ч|е(?!й))))/iu, ['price_from', 'price_to']],
+  [PRICE_WORDS, ['price_from', 'price_to']],
   [/(?<!\p{L})(?:р[іо]к|год(?!и[нт])|л[іе]т(?!\p{L})|вік(?!н)|возраст|(?:по|не)?(?:нов|стар|св[іе]ж|моло[дж]))/iu, ['year_from', 'year_to']],
   [/(?<!\p{L})(?:пробіг|пробег|к[іи]лометраж|накат|намот)/iu, ['mileage_to']],
   [/(?<!\p{L})(?:пальн|палив|топлив|дизел|бензин|г[іи]брид|[еэ]лектр)/iu, ['fuel']],
@@ -86,38 +87,40 @@ export function notAsked(changes, clear, current, { userText, userTexts, lastCar
 
 // Як указують на показане авто, не називаючи номера: «та BMW, що десь за 15к», «розкажи про ту, що в Одесі».
 // «Та» буває й сполучником («дизель та автомат»), тому такі слова рахуємо лише разом із «що» чи «яка».
-// «Ту саму модель, але за 15 тисяч», «дешевше за ту» — це вже про інші авто.
-const WHICH = '(?:що|як(?:а|ий|у|ої|ого)|котр\\p{L}+|что|котор\\p{L}+)(?!\\p{L})';
-const THAT = '(?<!\\p{L}|[шщ]\\p{L}{1,2} за |(?:ніж|від|чем|крім|кроме) )о?'
-  + `(?:ту|той|тот|тієї|тією|тій|(?:та|того|тим|ця|цю|цей|цієї|эта|эту|этот)(?=[^.?!]{0,20} ${WHICH}))(?!\\p{L}| (?:ж|же|сам\\p{L}+)(?!\\p{L}))`;
+// «Ту саму модель, але за 15 тисяч», «у ту ціну», «дешевше за ту» — це вже про інші авто.
+const MORE = '\\p{L}[шщч](?:[аеуі]|ий|ої)'; // «дешевше», «дорожча», «кращий»
+const WHICH = '(?:[щш]о|як(?:а|ий|у|ої|ого)|котр\\p{L}+|что|котор\\p{L}+)(?!\\p{L})';
+const THAT = `(?<!\\p{L}|${MORE} за |(?:ніж|від|чем|крім|кроме) )о?`
+  + `(?:ту|той|тот|тієї|тією|тій|(?:та|того|тим|ця|цю|цей|цієї|эта|эту|этот)(?=[^.?!]{0,20} ${WHICH}))(?!\\p{L}| (?:ж|же|сам\\p{L}+|цін\\p{L}+|бюджет\\p{L}*)(?!\\p{L}))`;
 const THAT_CAR = new RegExp(THAT, 'iu');
-
-// «Та, що найдешевша» може бути й на іншій сторінці: це справа сортування.
-export const asksForBest = (text) => /(?<!\p{L})(?:най|сам(?:ый|ая|ую|ой) )/iu.test(text);
-export const saysThat = (text) => THAT_CAR.test(text) && !asksForBest(text);
-
-// Без такого слова це може бути й новий пошук: «що там з київською?», «бензинова є?», «BMW з Одеси».
-const SIGN = /(?:[сзц]ьк|бензинов|дизельн|гібридн|електричн)(?:а|у|ою|ої|ій)(?!\p{L})/iu;
-const PLACE = /(?<!\p{L})(?:з|із|зі|в|у|из|с) [А-ЯІЇЄҐ]\p{Ll}/u;
+const SIGN = /(?:[сзц]ьк|бензинов|дизельн|гібридн|електричн)(?:а|у|ою|ої|ій)(?!\p{L})/iu; // «що там з київською?»
+const PLACE = /(?<!\p{L})(?:з|із|зі|в|у|из|с) [А-ЯІЇЄҐ]\p{Ll}/u; // «BMW з Одеси»
 export const mayPointAtCar = (text) => [THAT_CAR, SIGN, PLACE].some((words) => words.test(text));
+export const asksForBest = (text) => /(?<!\p{L})(?:най|сам(?:ый|ая|ую|ой) )/iu.test(text); // «та, що найдешевша»
 
 // Ціна після «та, що» — прикмета авто, а не нова межа. Між ними буває кілька слів: «ту BMW, яка в Києві десь за 15к».
 const WORDS = '(?:\\s+[^\\s,.?!]+){0,3}?';
 const ABOUT = '(?:за|по|десь|близько|біля|приблизно|орієнтовно|кошту\\p{L}+|цін\\p{L}+|около|где-то|примерно|стоит|цен\\p{L}+)';
-const PRICE = '\\$?\\s?(\\d+(?:[\\s.,]\\d{3}(?!\\d))?(?:[.,]\\d+)?)(?!\\d|\\S*\\s?(?:р[іо]к|год))'; // «десь 2012 року» — не ціна
-const THAT_PRICE = new RegExp(`${THAT}${WORDS}(?:,?\\s+${WHICH}${WORDS})?,?(?:\\s+${ABOUT})+\\s+${PRICE}`, 'giu');
+const PRICE = '\\$?\\s?(\\d+(?:[\\s.,]\\d{3}(?!\\d))?(?:[.,]\\d+)?)(?!\\d|\\S*\\s?(?:р[іо]к|год|хв|км|дн))(?:\\s?т[иы][сщ]\\p{L}*)?'; // «десь 2012 року», «за 15 хвилин їзди» — не ціна
+const THAT_PRICE = new RegExp(`${THAT}${WORDS}(?:,?\\s+${WHICH}${WORDS})?,?(?:(?<!${MORE})\\s+${ABOUT})+\\s+${PRICE}`, 'giu');
 
 // Найближче за ціною шукає код: модель на «за 15к» інколи вибирала $13 900 замість $15 400.
 export function carsByPrice(text, cars) {
-  const nearest = ([phrase, digits]) => {
+  const found = new Set();
+  let start = 0;
+  for (const { index, 0: phrase, 1: digits } of text.matchAll(THAT_PRICE)) {
+    const end = index + phrase.length;
+    const named = namedCars(text.slice(start, end), cars); // «порівняй ту BMW за 19к і ту Шкоду за 14к»: у кожної ціни своя марка
+    start = end;
     const number = Number(digits.replace(/[\s.,](?=\d{3}$)/, '').replace(',', '.'));
     const price = number < 1000 ? number * 1000 : number; // «15к», «15 тисяч»
     const distance = (car) => Math.abs(car.price_usd - price);
-    const named = [phrase, text].map((part) => namedCars(part, cars)).find((found) => found.length) ?? (namesBrand(text) ? [] : cars);
     const min = Math.min(...named.map(distance));
-    return min <= price * 0.1 ? named.filter((car) => distance(car) === min) : []; // якщо різниця більша, то йдеться не про це авто
-  };
-  return [...new Set([...text.matchAll(THAT_PRICE)].flatMap(nearest))];
+    // Якщо різниця більша за 10 %, то йдеться не про це авто.
+    if (min <= price * 0.1) named.filter((car) => distance(car) === min).forEach((car) => found.add(car));
+  }
+  // «Ту за 20к не хочу, покажи дешевші»: про ціну йдеться ще раз, тож це пошук.
+  return PRICE_WORDS.test(text.replace(THAT_PRICE, ' ')) ? [] : [...found];
 }
 
 // Якщо ціною вказали на показане авто, то межею вона не є.
@@ -126,7 +129,8 @@ const withoutCarPrice = (text, cars) => (carsByPrice(text, cars).length ? text.r
 // «Та BMW, що за 15к»: Audi за $15 000 з того самого списку не підходить.
 function namedCars(text, cars) {
   const byModel = cars.filter(({ model }) => mentions(text, { model }));
-  return byModel.length ? byModel : cars.filter(({ brand }) => mentions(text, { brand }));
+  const byBrand = cars.filter(({ brand }) => mentions(text, { brand }));
+  return [byModel, byBrand].find((found) => found.length) ?? (namesBrand(text) ? [] : cars);
 }
 
 // «Дорого, поверни попередні», «покажи їх знову», «перший список», «прибери Audi».
