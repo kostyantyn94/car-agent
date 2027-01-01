@@ -512,6 +512,13 @@ test('«яка найдешевша?» після неповного списк�
   llm.script(call(['search_cars', { sort: 'cheapest' }]), say('Ось вони.'));
   assert.equal(ids(await chat.send('Покажи ту, що найдешевша'))[0], 139); // її не було серед показаних
   assert.match(state(), /Це лише частина знайденого/);
+  // Модель не послухалася й відкриває найдешевшу з показаних. Код не дає, доки вона не пошукає серед усіх.
+  const other = await app.newChat();
+  llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Ось перші.'));
+  const first = ids(await other.send('Знайди Toyota'));
+  llm.script(call(['get_car', { position: 2 }]), say('Найдешевша — Toyota Corolla.'), call(['search_cars', { sort: 'cheapest' }]), call(['get_car', { id: 118 }]), say('Вона з Полтави.'));
+  assert.deepEqual([first.includes(118), ids(await other.send('А яка найдешевша?'))[0]], [false, 118]);
+  assert.deepEqual((await other.steps()).filter((s) => s.type !== 'llm').map((s) => s.output.error?.code ?? s.name), ['search_cars', 'sort_needed', 'unverified_facts', 'search_cars', 'get_car']);
   llm.script(say('Яке саме авто?'));
   await chat.send('А яка там коробка?');
   assert.doesNotMatch(state(), /частина знайденого/);
@@ -521,6 +528,17 @@ test('«яка найдешевша?» після неповного списк�
   llm.script(say('Яке саме авто?'));
   await chat.send('А яка найновіша?');
   assert.doesNotMatch(state(), /частина знайденого/); // чотири авто — це все, що знайдено
+});
+
+test('«дай щось дешевше»: межу рахує код, а не модель', async () => {
+  const chat = await app.newChat();
+  const limitAfter = async (text, price_to) => {
+    llm.script(call(['search_cars', { price_to }]), say('Ось що є.'));
+    return (await chat.send(text)).body.filters.price_to;
+  };
+  await limitAfter('Авто до 20 тисяч', 20000); // найдешевше з показаних — $12 700
+  assert.equal(await limitAfter('Дай щось дешевше', 12700), 12699);
+  assert.equal(await limitAfter('Є дешевше за перший?', 11000), 11000); // назвали авто: рахує модель
 });
 
 test('слова схожі на вказівку, а потрібен новий пошук', async () => {
@@ -553,7 +571,8 @@ test('слова схожі на вказівку, а потрібен нови�
   llm.script(call(['search_cars', { show_more: true }]), say('Ось ще.'));
   assert.equal(ids(await all.send('Розкажи про ту, що за 12700, і покажи ще')).length, 6);
   llm.script(call(['search_cars', { sort: 'cheapest' }]), say('Ось вони.'));
-  assert.equal(ids(await all.send('Порівняй ту, що за 13600, з найдешевшою'))[0], 139);
+  const compared = ids(await all.send('Порівняй ту, що за 13600, з найдешевшою'));
+  assert.deepEqual([compared[0], compared.at(-1)], [139, 121]);
 });
 
 test('авто знайдено, а модель каже, що їх немає: перепитуємо один раз', async () => {

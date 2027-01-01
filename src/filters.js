@@ -1,5 +1,6 @@
+import { PAGE_SIZE } from './cars.js';
 import { ToolError } from './errors.js';
-import { brandKey, mentions, modelName, namesBrand, PHONE_LIKE } from './normalize.js';
+import { brandKey, mentions, modelName, namesBrand, namesPosition, PHONE_LIKE } from './normalize.js';
 
 export const FILTER_KEYS = ['brand', 'model', 'year_from', 'year_to', 'price_from', 'price_to', 'mileage_to', 'fuel'];
 
@@ -96,9 +97,18 @@ const THAT_CAR = new RegExp(THAT, 'iu');
 const SIGN = /(?:(?:[сзц]ьк|бензинов|дизельн|гібридн|електричн)(?:а|у|ою|ої|ій)|(?:(?<!иче)[сц]к|бензинов|дизельн|гибридн|электрическ)(?:ая|ой|ую))(?!\p{L})/iu; // «що там з київською?»
 const PLACE = /(?<!\p{L})(?:з|із|зі|в|у|из|с) [А-ЯІЇЄҐ]\p{Ll}/u; // «BMW з Одеси»
 export const mayPointAtCar = (text) => [THAT_CAR, SIGN, PLACE].some((words) => words.test(text));
-export const asksForBest = (text) => /(?<!\p{L})(?:най|сам(?:ый|ая|ую|ой) )/iu.test(text); // «та, що найдешевша»
+// «Та, що найдешевша», «с самым маленьким пробегом»: за цим уміє впорядкувати пошук. «Найбільше цікавить друга» — не про це.
+export const asksForBest = (text) => /(?<!\p{L})(?:на[йи]|сам\p{L}{2,3} )(?:деш[её]в|доро|нов|св[іе]ж|молод|мень?ш|мал|ни[жз])/iu.test(text);
+// «А яка найдешевша?», а показано лише частину знайденого: серед показаних її може й не бути.
+export const isBestHidden = ({ userText, lastCars, lastSearch }) => asksForBest(userText) && (lastCars.length === PAGE_SIZE || lastSearch?.page > 1);
 // «Та, що в Харкові»: авто вибирають із показаних, а умов пошуку не називають. «Найдешевшої» серед показаних може й не бути.
 export const choosesCar = (text) => THAT_CAR.test(text) && !asksForBest(text) && !limitWords(text).length;
+
+// «Дай щось дешевше» — дешевше за найдешевше з показаних. Якщо ж назвали суму, номер авто чи «трохи», межу обирає модель.
+export function cheaperLimit(text, cars) {
+  const isPlain = /(?<!най|сам\p{L}+ )деш[её]в/iu.test(text) && !AMOUNT.test(text) && !/(?<![\p{L}\d.,-])\d{2}/u.test(text) && !ADJUST.test(text) && !namesPosition(text);
+  return isPlain && cars.length ? Math.min(...cars.map((car) => car.price_usd)) - 1 : null;
+}
 
 // Ціна після «та, що» — прикмета авто, а не нова межа. Між ними буває кілька слів: «ту BMW, яка в Києві десь за 15к».
 const WORDS = '(?:\\s+[^\\s,.?!]+){0,3}?';

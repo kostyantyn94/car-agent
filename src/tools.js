@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { cancelledByUser, choosesCar, FILTER_KEYS, limitWords, mergeFilters, namesNumber, notAsked } from './filters.js';
+import { cancelledByUser, carsByPrice, cheaperLimit, choosesCar, FILTER_KEYS, isBestHidden, limitWords, mergeFilters, namesNumber, notAsked } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
 import { carIds, comparison, emptyAdvice, mileage } from './render.js';
@@ -120,6 +120,8 @@ const forModel = (car) => ({
 const handlers = {
   async search_cars({ clear_filters: toClear = [], sort: newSort, show_more: showMore, ...args }, turn, cars) {
     const changes = { ...args, ...splitName(args) };
+    // «Дай щось дешевше»: межу рахує код. Модель інколи переписує її з помилкою: 14 300 замість 14 299.
+    if (changes.price_to) changes.price_to = cheaperLimit(turn.userText, turn.lastCars) ?? changes.price_to;
     const clear = toClear.includes('all') ? FILTER_KEYS.filter((key) => !changes[key]) : toClear; // «почнімо заново, BMW»: марка лишається
     // Що користувач скасував словами, те скасовано, хай там що передала модель. Але «ціна не важлива, аби до 30 тисяч» — нова межа.
     const isNewLimit = (key) => changes[key] !== turn.filters[key] && namesNumber(turn.userText, changes[key]);
@@ -174,6 +176,10 @@ const handlers = {
   },
 
   async get_car(args, turn, cars) {
+    // «А яка найдешевша?»: найдешевша з показаних — ще не найдешевша з усіх. Авто, на яке вказали ціною, це не стосується.
+    if (!turn.searched && isBestHidden(turn) && !carsByPrice(turn.userText, turn.lastCars).length) {
+      throw new ToolError('sort_needed', 'Показано лише частину знайденого, тож такого авто там може не бути. Спершу виклич search_cars із sort.');
+    }
     const car = await resolveCar(args, turn, cars);
     if (car.status !== 'active') throw new ToolError('car_sold', `Авто ${car.id} (${car.brand} ${car.model}, ${car.year}) уже продане.`);
     turn.details = [...turn.details.filter((c) => c.id !== car.id), car];

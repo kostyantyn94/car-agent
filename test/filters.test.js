@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asksForBest, cancelledByUser, carsByPrice, choosesCar, mayPointAtCar, mergeFilters, notAsked } from '../src/filters.js';
+import { asksForBest, cancelledByUser, carsByPrice, cheaperLimit, choosesCar, isBestHidden, mayPointAtCar, mergeFilters, notAsked } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -214,6 +214,21 @@ test('вказівка на показане авто: «та, що десь з�
   // Авто вибирають із показаних, нових умов немає.
   for (const text of ['Розкажи про ту, що в Одесі', 'Меня интересует та, что в Харькове', 'Цікавить та, що на автоматі']) assert.equal(choosesCar(text), true, text);
   for (const text of ['Покажи ту, що найдешевша', 'Розкажи про ту, що дорожча за 18к', 'Той, що 2012 року', 'BMW X5 у Києві', 'А є щось у Дніпрі?']) assert.equal(choosesCar(text), false, text);
+});
+
+test('«найдешевшої» серед показаних може не бути, а «дешевше» — це дешевше за всі показані', () => {
+  for (const text of ['А яка найдорожча?', 'Який самий дешевий?', 'Самая новая какая?', 'А самая дешёвая?', 'Есть с наименьшим пробегом?', 'За найнижчою ціною']) assert.equal(asksForBest(text), true, text);
+  for (const text of ['Мене найбільше цікавить друга', 'Яка найкраща для родини?', 'Я сам новий клієнт', 'Дай щось дешевше']) assert.equal(asksForBest(text), false, text);
+  const shown = (count, page, userText = 'А яка найдешевша?') => isBestHidden({ userText, lastCars: Array(count).fill({}), lastSearch: count ? { page } : null });
+  assert.deepEqual([shown(5, 1), shown(4, 1), shown(1, 2), shown(0), shown(5, 1, 'А яка там коробка?')], [true, false, true, false, false]);
+
+  const cars = [{ price_usd: 19800 }, { price_usd: 13900 }, { price_usd: 15400 }];
+  for (const text of ['Дай щось дешевше', 'А дешевші є?', 'Подешевле есть?', 'дешёвле', 'А тепер Audi A6, тільки дешевше']) assert.equal(cheaperLimit(text, cars), 13899, text);
+  for (const text of [
+    'Є щось дешевше за ту, що за 15к?', 'Дешевше 9к', 'Дешевше 9000 є?', 'Дешевше, до двадцяти тисяч', 'Є дешевше за перший?', 'Трохи дешевше', // з чим порівнюють, сказано в тексті
+    'Який найдешевший?', 'Самый дешевый какой?', 'А тепер Audi A6',
+  ]) assert.equal(cheaperLimit(text, cars), null, text);
+  assert.equal(cheaperLimit('Дай щось дешевше', []), null);
 });
 
 test('пряме скасування словами користувача', () => {

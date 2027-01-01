@@ -15,7 +15,7 @@ const isBrand = (word) => isKnownBrand(brandKey(word));
 const deniesCar = (sentence) => [...sentence.matchAll(NO_CAR)].some(([, word]) => isBrand(word));
 const NOTHING_FOUND = /не знай(?:ден|ш)|(?<!\p{L})немає (?:жодн\p{L}+ )?(?:авто|машин|оголошень|варіантів)(?!\p{L})/iu;
 // Виклик відхилено ще до виконання. «Нічого не знайдено» після нього — неправда: пошуку не було.
-const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments|search_not_asked)$/;
+const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments|search_not_asked|sort_needed)$/;
 
 // Повертає, що не так: код для трейсу, пояснення для моделі й текст на випадок, якщо вона не виправиться.
 export function findProblem(text, { turn, toolCalls, firstTry }) {
