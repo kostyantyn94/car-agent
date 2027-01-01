@@ -97,22 +97,24 @@ const THAT_CAR = new RegExp(THAT, 'iu');
 const SIGN = /(?:(?:[сзц]ьк|бензинов|дизельн|гібридн|електричн)(?:а|у|ою|ої|ій)|(?:(?<!иче)[сц]к|бензинов|дизельн|гибридн|электрическ)(?:ая|ой|ую))(?!\p{L})/iu; // «що там з київською?»
 const PLACE = /(?<!\p{L})(?:з|із|зі|в|у|из|с) [А-ЯІЇЄҐ]\p{Ll}/u; // «BMW з Одеси»
 export const mayPointAtCar = (text) => [THAT_CAR, SIGN, PLACE].some((words) => words.test(text));
-// «Найдешевша», «самая новая»: у якому порядку таке авто перше. «Найменший» — це пробіг або ціна, порядок обирає модель.
-const BEST = { cheapest: 'деш[её]в', most_expensive: 'доро', newest: 'нов|св[іе]ж|молод', other: 'мень?ш|мал|ни[жз]' };
-const bestSort = (text) => Object.keys(BEST).find((sort) => new RegExp(`(?<!\\p{L})(?:на[йи]|сам\\p{L}{2,3} )(?:${BEST[sort]})`, 'iu').test(text));
-export const asksForBest = (text) => Boolean(bestSort(text));
+// «Найдешевша», «самая новая», «з найменшим пробігом»: у якому порядку таке авто перше.
+const BEST = {
+  cheapest: 'деш[её]в|(?:мень?ш|ни[жз])\\p{L}* (?:цін|цен)', most_expensive: 'доро', newest: 'нов|св[іе]ж|молод', lowest_mileage: 'мень?ш|мал|ни[жз]',
+};
+export const bestSort = (text) => Object.keys(BEST).find((sort) => new RegExp(`(?<!\\p{L})(?:на[йи]|сам\\p{L}{2,3} )(?:${BEST[sort]})`, 'iu').test(text));
 // «А яка найдешевша?», а показано лише частину знайденого: серед показаних її може й не бути, якщо порядок інший.
 export function isBestHidden({ userText, lastCars, lastSearch }) {
+  const best = bestSort(userText);
   const isPartial = lastCars.length === PAGE_SIZE || lastSearch?.page > 1;
-  const isOnTop = lastSearch?.page === 1 && lastSearch.sort === bestSort(userText);
-  return isPartial && asksForBest(userText) && !isOnTop;
+  const isOnTop = lastSearch?.page === 1 && lastSearch.sort === best;
+  return Boolean(best) && isPartial && !isOnTop;
 }
 // «Та, що в Харкові»: авто вибирають із показаних, а умов пошуку не називають. «Найдешевшої» серед показаних може й не бути.
-export const choosesCar = (text) => THAT_CAR.test(text) && !asksForBest(text) && !limitWords(text).length;
+export const choosesCar = (text) => THAT_CAR.test(text) && !bestSort(text) && !limitWords(text).length;
 
-// «Дай щось дешевше» — дешевше за найдешевше з показаних. Якщо ж назвали суму, номер авто чи «трохи», межу обирає модель.
+// «Дай щось дешевше» — дешевше за найдешевше з показаних. Якщо ж назвали суму чи номер авто, межу обирає модель.
 export function cheaperLimit(text, cars) {
-  const isPlain = /(?<!най|сам\p{L}+ )деш[её]в/iu.test(text) && !AMOUNT.test(text) && !/(?<![\p{L}\d.,-])\d{2}/u.test(text) && !ADJUST.test(text) && !namesPosition(text);
+  const isPlain = /(?<!най|сам\p{L}+ )деш[её]в/iu.test(text) && !AMOUNT.test(text) && !/(?<![\p{L}\d.,-])\d{2}/u.test(text) && !namesPosition(text);
   return isPlain && cars.length ? Math.min(...cars.map((car) => car.price_usd)) - 1 : null;
 }
 

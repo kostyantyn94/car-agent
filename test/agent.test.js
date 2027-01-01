@@ -442,7 +442,7 @@ test('погані аргументи: модель бачить помилку 
     call(['search_cars', { price_to: '15 000' }]),
     say('До 15 тисяч є одне авто.'),
   );
-  const res = await chat.send('Трохи дешевше');
+  const res = await chat.send('Тоді до 15 тисяч');
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.filters, { brand: 'bmw', model: 'x5', price_to: 15000 });
   assert.deepEqual(errorsOf(await chat.steps()).slice(1), [
@@ -511,14 +511,23 @@ test('«яка найдешевша?» після неповного списк�
   await chat.send('Покажи авто до 20 тисяч');
   llm.script(call(['search_cars', { sort: 'cheapest' }]), say('Ось вони.'));
   assert.equal(ids(await chat.send('Покажи ту, що найдешевша'))[0], 139); // її не було серед показаних
-  assert.match(state(), /Це лише частина знайденого/);
+  assert.match(state(), /Це лише частина знайденого.*sort="cheapest"/);
   // Модель не послухалася й відкриває найдешевшу з показаних. Код не дає, доки вона не пошукає серед усіх.
   const other = await app.newChat();
   llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Ось перші.'));
   const first = ids(await other.send('Знайди Toyota'));
   llm.script(call(['get_car', { position: 2 }]), say('Найдешевша — Toyota Corolla.'), call(['search_cars', { sort: 'cheapest' }]), call(['get_car', { id: 118 }]), say('Вона з Полтави.'));
   assert.deepEqual([first.includes(118), ids(await other.send('А яка найдешевша?'))[0]], [false, 118]);
-  assert.deepEqual((await other.steps()).filter((s) => s.type !== 'llm').map((s) => s.output.error?.code ?? s.name), ['search_cars', 'sort_needed', 'unverified_facts', 'search_cars', 'get_car']);
+  const outcomes = async (dialog) => (await dialog.steps()).filter((s) => s.type !== 'llm').map((s) => s.output.error?.code ?? s.name);
+  assert.deepEqual(await outcomes(other), ['search_cars', 'sort_needed', 'unverified_facts', 'search_cars', 'get_car']);
+  assert.match((await other.steps()).find((s) => s.output.error?.code === 'sort_needed').output.error.message, /sort="cheapest"/);
+  // Авто, яке користувач назвав номером, відкриваємо одразу.
+  const compared = await app.newChat();
+  llm.script(call(['search_cars', { brand: 'Toyota' }]), say('Ось перші.'));
+  await compared.send('Знайди Toyota');
+  llm.script(call(['get_car', { position: 1 }], ['get_car', { position: 2 }]), call(['search_cars', { sort: 'cheapest' }]), call(['get_car', { id: 118 }]), say('Ось вони.'));
+  await compared.send('Порівняй перший з найдешевшою');
+  assert.deepEqual(await outcomes(compared), ['search_cars', 'get_car', 'sort_needed', 'search_cars', 'get_car']);
   llm.script(say('Яке саме авто?'));
   await chat.send('А яка там коробка?');
   assert.doesNotMatch(state(), /частина знайденого/);

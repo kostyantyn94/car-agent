@@ -2,9 +2,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { cancelledByUser, carsByPrice, cheaperLimit, choosesCar, FILTER_KEYS, isBestHidden, limitWords, mergeFilters, namesNumber, notAsked } from './filters.js';
+import { bestSort, cancelledByUser, carsByPrice, cheaperLimit, choosesCar, FILTER_KEYS, isBestHidden, limitWords, mergeFilters, namesNumber, notAsked } from './filters.js';
 import { parseJson } from './json.js';
-import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
+import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, positionOf, splitName, wordsIn } from './normalize.js';
 import { carIds, comparison, emptyAdvice, mileage } from './render.js';
 
 const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
@@ -60,7 +60,7 @@ export const toolDefinitions = [
       type: 'array', items: { type: 'string', enum: [...FILTER_KEYS, 'all'] },
       description: 'Фільтри, які користувач скасував: «будь-яка ціна» → ["price_from","price_to"]. 0 чи null фільтр не скасовує. all — почати заново',
     },
-    sort: { type: 'string', enum: SORTS, description: 'Лише якщо користувач просить інший порядок: «найдешевший» → cheapest, «найновіший» → newest, «з найменшим пробігом» → lowest_mileage' },
+    sort: { type: 'string', enum: SORTS, description: 'Лише якщо користувач просить інший порядок: «найдешевший» → cheapest, «найдорожчий» → most_expensive, «найновіший» → newest, «з найменшим пробігом» → lowest_mileage' },
     show_more: { type: 'boolean', description: 'true для «покажи ще»: наступні авто за тими самими умовами' },
   }),
   tool('get_car', 'Повні дані одного авто. Передай position або id.', {
@@ -176,9 +176,10 @@ const handlers = {
   },
 
   async get_car(args, turn, cars) {
-    // «А яка найдешевша?»: найдешевша з показаних — ще не найдешевша з усіх. Авто, на яке вказали ціною, це не стосується.
-    if (!turn.searched && isBestHidden(turn) && !carsByPrice(turn.userText, turn.lastCars).length) {
-      throw new ToolError('sort_needed', 'Показано лише частину знайденого, тож такого авто там може не бути. Спершу виклич search_cars із sort.');
+    // «А яка найдешевша?»: найдешевша з показаних — ще не найдешевша з усіх. Авто, назване номером чи ціною, це не стосується.
+    const isNamed = wordsIn(turn.userText).some((word) => positionOf(word) === args.position) || carsByPrice(turn.userText, turn.lastCars).length > 0;
+    if (!turn.searched && !isNamed && isBestHidden(turn)) {
+      throw new ToolError('sort_needed', `Показано лише частину знайденого, тож такого авто там може не бути. Спершу виклич search_cars із sort="${bestSort(turn.userText)}".`);
     }
     const car = await resolveCar(args, turn, cars);
     if (car.status !== 'active') throw new ToolError('car_sold', `Авто ${car.id} (${car.brand} ${car.model}, ${car.year}) уже продане.`);
