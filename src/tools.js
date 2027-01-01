@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PAGE_SIZE, SORTS } from './cars.js';
 import { ToolError } from './errors.js';
-import { cancelledByUser, FILTER_KEYS, limitWords, mergeFilters, namesNumber, notAsked, pointsAtCar, pointsAtPrice } from './filters.js';
+import { cancelledByUser, carByPrice, FILTER_KEYS, limitWords, mergeFilters, namesNumber, notAsked, pointsAtCar } from './filters.js';
 import { parseJson } from './json.js';
 import { brandKey, brandLabel, displayModel, mentions, modelName, normalizePhone, splitName } from './normalize.js';
 import { carIds, comparison, emptyAdvice, mileage } from './render.js';
@@ -144,10 +144,11 @@ const handlers = {
     // «Та, що за 21к» — авто з видачі, а модель робить із ціни нову межу й показує зовсім інше за $31 500.
     // А на «та, що в Одесі» інколи просто повторює той самий пошук.
     const isOtherPrice = ['price_from', 'price_to'].some((key) => filters[key] !== turn.filters[key]);
-    const isSameCar = ['brand', 'model'].every((key) => filters[key] === turn.filters[key]);
-    const isPointing = isOtherPrice ? pointsAtPrice(turn.userText) : isDeepStrictEqual(filters, turn.filters) && pointsAtCar(turn.userText);
-    if (turn.lastCars.length && !showMore && isSameCar && isPointing) {
-      throw new ToolError('search_not_asked', 'Пошуку не було: користувач говорить про авто з ОСТАННЬОЇ ВИДАЧІ. Виклич get_car з його id. Ціна могла бути приблизною: візьми найближчу.');
+    const isOtherCar = ['brand', 'model'].some((key) => filters[key] && filters[key] !== turn.filters[key]); // «а та Audi за 15к?» — вже пошук
+    const nearest = carByPrice(turn.userText, turn.lastCars);
+    const isPointing = isOtherPrice ? nearest : isDeepStrictEqual(filters, turn.filters) && pointsAtCar(turn.userText);
+    if (turn.lastCars.length && !showMore && !isOtherCar && isPointing) {
+      throw new ToolError('search_not_asked', `Пошуку не було: користувач говорить про авто з ОСТАННЬОЇ ВИДАЧІ. Виклич get_car з id ${nearest?.id ?? 'цього авто'}.`);
     }
     // Умови змінює користувач. Другим пошуком за те саме повідомлення модель може лише додати забуту умову чи назване ним число.
     // Інакше після порожньої видачі вона могла б мовчки послабити те, що просив користувач.

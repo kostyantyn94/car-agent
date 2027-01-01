@@ -471,11 +471,13 @@ test('«та, що десь за 15к» — авто з видачі: нову �
   const chat = await app.newChat();
   llm.script(call(['search_cars', X5]), say('Є чотири.'));
   await chat.send('Знайди BMW X5 до 20 тисяч');
-  llm.script(call(['search_cars', { price_to: 15000 }]), call(['get_car', { id: 103 }]), say('Гарний варіант.'));
-  const res = await chat.send('Мене більше цікавить та, що десь за 15к');
+  // «Та BMW»: модель до нової ціни ще й скасовує X5.
+  llm.script(call(['search_cars', { brand: 'BMW', price_to: 15000, clear_filters: ['model'] }]), call(['get_car', { id: 103 }]), say('Гарний варіант.'));
+  const res = await chat.send('Мене більше цікавить та BMW, що десь за 15к');
   assert.deepEqual([res.body.filters, ids(res)], [{ brand: 'bmw', model: 'x5', price_to: 20000 }, [103]]);
   assert.equal((await chat.steps()).filter((s) => s.name === 'search_cars').at(-1).output.error.code, 'search_not_asked');
   assert.match(llm.requests[0].messages[0].content, /3\. id=103 BMW X5, 2012 — \$15 400, .*бензин.*Одеса/); // з чого модель вибирає
+  assert.match(llm.requests[0].messages[0].content, /Найближче до названої ціни — id=103\./);
   llm.script(call(['get_car', { id: 103 }]), say('В Одесі.'));
   await chat.send('А в якому місті вона?');
   assert.doesNotMatch(llm.requests[0].messages[0].content, /Одеса/); // а тут дані авто підказали б відповідь без інструмента

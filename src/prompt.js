@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { pointsAtCar } from './filters.js';
+import { carByPrice, pointsAtCar } from './filters.js';
 import { carIds, carLine, carName, price } from './render.js';
 
 const RULES = `Ти — асистент, який допомагає підібрати вживане авто з бази оголошень. Відповідай українською, коротко.
@@ -41,7 +41,8 @@ export function describeState({ userText, filters, lastSearch, lastCars, discuss
     const isPointing = pointsAtCar(userText);
     const describe = (car) => (isPointing ? carLine(car) : `${carName(car)}, ${price(car.price_usd)}`);
     lines.push(`ОСТАННЯ ВИДАЧА (порядок ${lastSearch.sort}):`, ...lastCars.map((car, i) => `${i + 1}. id=${car.id} ${describe(car)}`));
-    if (isPointing) lines.push('Якщо користувач вказує на авто з цієї видачі, виклич get_car з його id, а не пошук. Ціну він називає приблизно: візьми найближчу.');
+    const nearest = carByPrice(userText, lastCars);
+    if (isPointing) lines.push(`Якщо користувач вказує на авто з цієї видачі, пошук не потрібен: передай id авто.${nearest ? ` Найближче до названої ціни — id=${nearest.id}.` : ''}`);
     // Лише коли про це просять: в інших повідомленнях модель приймала це число за діючий фільтр.
     if (/(?<!най|сам\p{L}+ )дешев/iu.test(userText)) lines.push(`«Дешевше» = price_to ${Math.min(...lastCars.map((car) => car.price_usd)) - 1}`);
   } else {

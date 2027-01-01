@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cancelledByUser, mergeFilters, notAsked, pointsAtCar, pointsAtPrice } from '../src/filters.js';
+import { cancelledByUser, carByPrice, mergeFilters, notAsked, pointsAtCar } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -168,14 +168,17 @@ test('скасування фільтра', () => {
 });
 
 test('ціна буває прикметою показаного авто, а не новою межею', () => {
-  for (const text of [
-    'Мене більше цікавить та BMW, що за 21к', 'та, що десь за 15к', 'Розкажи про ту за 14 тисяч', 'А той, що коштує 15400?', 'Запиши мене на ту, яка близько 15 тисяч',
-    'Меня интересует та, которая за $15 000', 'тот за 14к',
-  ]) assert.deepEqual([pointsAtPrice(text), pointsAtCar(text)], [true, true], text);
+  const cars = [[102, 19800], [101, 17900], [103, 15400], [106, 13900]].map(([id, price_usd]) => ({ id, price_usd }));
+  for (const [text, id] of [
+    ['Мене більше цікавить та BMW, що за 21к', 102], ['та, що десь за 15к', 103], ['Розкажи про ту за 14 тисяч', 106], ['А той, що коштує 15400?', 103], ['Запиши мене на ту, яка близько 15 тисяч', 103],
+    ['Меня интересует та, которая за $15 000', 103], ['тот за 14к', 106], ['та, що за 17,9 тис.', 101], ['ту за 17 900, мій номер 050 123 45 67', 101],
+  ]) assert.deepEqual([carByPrice(text, cars)?.id, pointsAtCar(text)], [id, true], text);
+  assert.equal(carByPrice('та, що за 15к', []), null);
   for (const text of [
     'А до 15к є?', 'Покажи BMW за 15 тисяч', 'Дизель та автомат за 15 тисяч', 'BMW та Audi за 15 тисяч', 'Покажи ту, що до 15 тисяч', 'Тоді до 30 тисяч',
     'Потрібне авто для міста та щоб за 15 тисяч', 'Розкажи про ту, що в Одесі', 'Запиши мене на ту. За 15 тисяч беру',
-  ]) assert.equal(pointsAtPrice(text), false, text);
+    'Та, що близько 2012 року', 'Той, що проїхав десь 200 тисяч', 'Запиши мене на ту, по 0501234567', 'Та, що за 40 тисяч',
+  ]) assert.equal(carByPrice(text, cars), null, text);
   for (const text of ['Розкажи про ту, що в Одесі', 'Що там з київською?', 'А бензинова яка?', 'Меня интересует та, что в Харькове', 'Запиши мене на львівську']) assert.equal(pointsAtCar(text), true, text);
   for (const text of ['У яких містах вони продаються?', 'А дизельні є?', 'Дизель та автомат', 'А яка там коробка?', 'А скільки вона проїхала?', 'Порівняй перший і третій']) assert.equal(pointsAtCar(text), false, text);
 });

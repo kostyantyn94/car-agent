@@ -86,8 +86,18 @@ export function notAsked(changes, clear, current, { userText, userTexts, questio
 // «Та BMW, що десь за 15к», «розкажи про ту за 14 тисяч»: ціна тут — прикмета показаного авто, а не нова межа.
 // Саме «та» буває й сполучником («дизель та автомат за 15 тисяч»), тому після нього потрібне «що» або «яка».
 const THAT = '(?<!\\p{L})(?:ту|той|тот|та(?=[^.?!]{0,20} (?:що|яка|что|которая)(?!\\p{L})))(?!\\p{L})';
-const THAT_PRICE = new RegExp(`${THAT}[^.?!]{0,30}?(?<!\\p{L})(?:за|по|коштує|стоит|десь|близько|около)\\s+\\$?\\d`, 'iu');
-export const pointsAtPrice = (text) => THAT_PRICE.test(text);
+const THAT_PRICE = new RegExp(`${THAT}[^.?!]{0,30}?(?<!\\p{L})(?:за|по|коштує|стоит|десь|близько|около)\\s+\\$?(\\d+(?:[\\s.,]\\d{3})*(?:[.,]\\d+)?)`, 'iu');
+// Найближче за ціною шукає код: модель на «за 15к» інколи вибирала $13 900 замість $15 400. Якщо різниця понад 20 %,
+// то йдеться не про це авто або число — взагалі не ціна («близько 2015 року», «до 200 тисяч км»).
+export function carByPrice(text, cars) {
+  const digits = text.match(THAT_PRICE)?.[1];
+  if (!digits) return null;
+  const number = Number(digits.replace(/[\s.,](?=\d{3}(?!\d))/g, '').replace(',', '.'));
+  const price = number < 1000 ? number * 1000 : number; // «15к», «15 тисяч»
+  const distance = (car) => Math.abs(car.price_usd - price);
+  const [nearest] = cars.toSorted((a, b) => distance(a) - distance(b));
+  return nearest && distance(nearest) <= price * 0.2 ? nearest : null;
+}
 // Будь-яка вказівка на одне авто з видачі: «та, що в Одесі», «що там з київською?», «бензинова».
 const THAT_CAR = new RegExp(`${THAT}|(?:[сзц]ьк|бензинов|дизельн|гібридн|електричн)(?:а|у|ою)(?!\\p{L})`, 'iu');
 export const pointsAtCar = (text) => THAT_CAR.test(text);
