@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cancelledByUser, mergeFilters, notAsked } from '../src/filters.js';
+import { cancelledByUser, mergeFilters, notAsked, pointsAtCar } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -165,6 +165,17 @@ test('скасування фільтра', () => {
   assert.deepEqual(merge(x5, { price_to: 9000 }, ['price_to']), { ...x5, price_to: 9000 }); // нове значення важливіше
   // gpt-oss-20b разом зі скасуванням повторює старе значення
   assert.deepEqual(merge({ ...x5, fuel: 'diesel' }, { brand: 'BMW', fuel: 'diesel' }, ['fuel']), x5);
+});
+
+test('ціна буває прикметою показаного авто, а не новою межею', () => {
+  for (const text of [
+    'Мене більше цікавить та BMW, що за 21к', 'та, що десь за 15к', 'Розкажи про ту за 14 тисяч', 'А той, що коштує 15400?', 'Запиши мене на ту, яка близько 15 тисяч',
+    'Меня интересует та, которая за $15 000', 'тот за 14к',
+  ]) assert.equal(pointsAtCar(text), true, text);
+  for (const text of [
+    'А до 15к є?', 'Покажи BMW за 15 тисяч', 'Дизель та автомат за 15 тисяч', 'BMW та Audi за 15 тисяч', 'Покажи ту, що до 15 тисяч', 'Тоді до 30 тисяч',
+    'Потрібне авто для міста та щоб за 15 тисяч', 'Розкажи про ту, що в Одесі', 'Запиши мене на ту. За 15 тисяч беру',
+  ]) assert.equal(pointsAtCar(text), false, text);
 });
 
 test('пряме скасування словами користувача', () => {

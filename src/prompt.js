@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { carIds, carName, price } from './render.js';
+import { carIds, carLine, carName } from './render.js';
 
 const RULES = `Ти — асистент, який допомагає підібрати вживане авто з бази оголошень. Відповідай українською, коротко.
 
@@ -14,6 +14,7 @@ const RULES = `Ти — асистент, який допомагає підіб
 
 КОНКРЕТНЕ АВТО
 - «Перший», «другий» — це номер в ОСТАННІЙ ВИДАЧІ. Виклич get_car з position. Пошук перед цим не потрібен.
+- «Та, що за 15 тисяч», «та, що в Одесі», «київська», «бензинова» — це теж авто з ОСТАННЬОЇ ВИДАЧІ, а не нова умова пошуку. Виклич get_car з його id. Ціна названа приблизно: візьми найближчу. Нова умова — це «до 15 тисяч».
 - «Порівняй перший і третій»: виклич get_car двічі, для position 1 і 3.
 - «Він», «вони» — це авто з рядка «Щойно йшлося про». Виклич get_car з id кожного з них.
 - Характеристики й текст продавця система покаже під твоїм текстом сама. Не перелічуй їх: дай відповідь на запитання або висновок в одному-трьох реченнях.
@@ -35,7 +36,7 @@ const RULES = `Ти — асистент, який допомагає підіб
 export function describeState({ userText, filters, lastSearch, lastCars, discussed, pending, requests }) {
   const lines = ['СТАН', `Фільтри: ${Object.keys(filters).length ? JSON.stringify(filters) : 'не задано'}`];
   if (lastCars.length) {
-    lines.push(`ОСТАННЯ ВИДАЧА (порядок ${lastSearch.sort}):`, ...lastCars.map((car, i) => `${i + 1}. id=${car.id} ${carName(car)}, ${price(car.price_usd)}`));
+    lines.push(`ОСТАННЯ ВИДАЧА (порядок ${lastSearch.sort}):`, ...lastCars.map((car, i) => `${i + 1}. id=${car.id} ${carLine(car)}`));
     // Лише коли про це просять: в інших повідомленнях модель приймала це число за діючий фільтр.
     if (/(?<!най|сам\p{L}+ )дешев/iu.test(userText)) lines.push(`«Дешевше» = price_to ${Math.min(...lastCars.map((car) => car.price_usd)) - 1}`);
   } else {

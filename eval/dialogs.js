@@ -94,6 +94,14 @@ export const dialogs = [
     ],
   },
   {
+    name: 'Посилання: «та, що десь за 15к» і «та, що в Києві»',
+    turns: [
+      X5,
+      { say: 'Мене більше цікавить та, що десь за 15к', expect: { tools: ['get_car'], cars: [103], filters: { brand: 'bmw', model: 'x5', price_to: 20000 } } },
+      { say: 'А розкажи про ту, що в Києві', expect: { tools: ['get_car'], cars: [101], filters: { brand: 'bmw', model: 'x5', price_to: 20000 } } },
+    ],
+  },
+  {
     name: 'Номера немає у видачі',
     turns: [X5, { say: 'Покажи детальніше сьомий', expect: { cars: [] } }],
   },
