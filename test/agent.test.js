@@ -476,6 +476,17 @@ test('«та, що десь за 15к» — авто з видачі: нову �
   assert.deepEqual([res.body.filters, ids(res)], [{ brand: 'bmw', model: 'x5', price_to: 20000 }, [103]]);
   assert.equal((await chat.steps()).filter((s) => s.name === 'search_cars').at(-1).output.error.code, 'search_not_asked');
   assert.match(llm.requests[0].messages[0].content, /3\. id=103 BMW X5, 2012 — \$15 400, .*бензин.*Одеса/); // з чого модель вибирає
+  llm.script(call(['get_car', { id: 103 }]), say('В Одесі.'));
+  await chat.send('А в якому місті вона?');
+  assert.doesNotMatch(llm.requests[0].messages[0].content, /Одеса/); // а тут дані авто підказали б відповідь без інструмента
+
+  llm.script(call(['search_cars', X5]), call(['get_car', { id: 106 }]), say('У Харкові.')); // той самий пошук нічого не дасть
+  assert.deepEqual(ids(await chat.send('Меня интересует та, что в Харькове')), [106]);
+  assert.equal((await chat.steps()).filter((s) => s.name === 'search_cars').at(-1).output.error?.code, 'search_not_asked');
+  llm.script(call(['search_cars', { fuel: 'petrol' }]), say('Ось бензинова.')); // а нова умова — це пошук
+  assert.deepEqual(ids(await chat.send('А бензинова є?')), [103]);
+  llm.script(call(['search_cars', { clear_filters: ['fuel'] }]), say('Ось усі.'));
+  await chat.send('Пальне будь-яке');
 
   // Інше авто за цю ціну — уже новий пошук. І без видачі вказувати нема на що.
   llm.script(call(['search_cars', { brand: 'Audi', model: 'A6', price_to: 15000 }]), say('Ось Audi.'));

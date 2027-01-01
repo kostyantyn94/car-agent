@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cancelledByUser, mergeFilters, notAsked, pointsAtCar } from '../src/filters.js';
+import { cancelledByUser, mergeFilters, notAsked, pointsAtCar, pointsAtPrice } from '../src/filters.js';
 
 const merge = (current, changes, clear) => mergeFilters(current, changes, clear).filters;
 const x5 = { brand: 'bmw', model: 'x5', price_to: 20000 };
@@ -171,11 +171,13 @@ test('ціна буває прикметою показаного авто, а �
   for (const text of [
     'Мене більше цікавить та BMW, що за 21к', 'та, що десь за 15к', 'Розкажи про ту за 14 тисяч', 'А той, що коштує 15400?', 'Запиши мене на ту, яка близько 15 тисяч',
     'Меня интересует та, которая за $15 000', 'тот за 14к',
-  ]) assert.equal(pointsAtCar(text), true, text);
+  ]) assert.deepEqual([pointsAtPrice(text), pointsAtCar(text)], [true, true], text);
   for (const text of [
     'А до 15к є?', 'Покажи BMW за 15 тисяч', 'Дизель та автомат за 15 тисяч', 'BMW та Audi за 15 тисяч', 'Покажи ту, що до 15 тисяч', 'Тоді до 30 тисяч',
     'Потрібне авто для міста та щоб за 15 тисяч', 'Розкажи про ту, що в Одесі', 'Запиши мене на ту. За 15 тисяч беру',
-  ]) assert.equal(pointsAtCar(text), false, text);
+  ]) assert.equal(pointsAtPrice(text), false, text);
+  for (const text of ['Розкажи про ту, що в Одесі', 'Що там з київською?', 'А бензинова яка?', 'Меня интересует та, что в Харькове', 'Запиши мене на львівську']) assert.equal(pointsAtCar(text), true, text);
+  for (const text of ['У яких містах вони продаються?', 'А дизельні є?', 'Дизель та автомат', 'А яка там коробка?', 'А скільки вона проїхала?', 'Порівняй перший і третій']) assert.equal(pointsAtCar(text), false, text);
 });
 
 test('пряме скасування словами користувача', () => {
