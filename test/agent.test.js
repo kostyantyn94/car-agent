@@ -467,6 +467,25 @@ test('ім\'я інструмента зіпсоване розміткою: в�
   }
 });
 
+test('авто знайдено, а модель каже, що їх немає: перепитуємо один раз', async () => {
+  const audi = call(['search_cars', { brand: 'Audi', model: 'A6', price_to: 15000 }]);
+  for (const text of ['Немає Audi A6 за бюджетом до 15 тис. USD.', 'Нічого не знайдено. Чи можна послабити бюджет?', 'Немає авто за цією ціною.', 'Наразі не знайшлося таких.']) {
+    const chat = await app.newChat();
+    llm.script(audi, say(text), say('Ось дві Audi A6.'));
+    const res = await chat.send('Audi A6 до 15 тисяч');
+    assert.match(res.body.message.text, /^Ось дві Audi A6\.\n\n1\. Audi A6/, text);
+    assert.match(llm.requests.at(-1).messages.at(-1).content, /знайшов авто \(2\)/);
+  }
+  // Коробки серед фільтрів немає, тож це може бути правдою: удруге приймаємо.
+  const chat = await app.newChat();
+  llm.script(audi, say('Немає Audi A6 на механіці.'), say('Немає Audi A6 на механіці.'));
+  assert.match((await chat.send('Audi A6 на механіці до 15 тисяч')).body.message.text, /^Немає Audi A6 на механіці\.\n\n1\. /);
+  // А без знайдених авто перепитувати нема про що.
+  llm.script(call(['search_cars', { brand: 'Porsche', clear_filters: ['all'] }]), say('Немає Porsche.'));
+  assert.match((await chat.send('Почнімо заново: Porsche')).body.message.text, /^За цими умовами нічого не знайдено/);
+  assert.equal(llm.requests.length, 2);
+});
+
 test('виклик не виконався, а модель каже «нічого не знайдено»: це неправда, перепитуємо', async () => {
   for (const broken of [['find_cars', X5], ['search_cars', { price_to: 'багато' }]]) {
     const chat = await app.newChat();

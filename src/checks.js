@@ -11,6 +11,9 @@ const DENIAL = /не (?:вказан|зазначен)|відсутн|недос
 const FIELD = /міст|розташ|пробіг|цін|пальн|двигун|короб/i;
 // «Немає BMW X5 до 20 тисяч», «немає жодного Porsche»: одразу після «немає» стоїть марка. «Немає інформації про BMW» — це не про авто.
 const NO_CAR = /(?<!\p{L})немає (?:(?:жодн\p{L}+|авто) )*([\p{L}-]+)/giu;
+const isBrand = (word) => isKnownBrand(brandKey(word));
+const deniesCar = (sentence) => [...sentence.matchAll(NO_CAR)].some(([, word]) => isBrand(word));
+const NOTHING_FOUND = /не знай(?:ден|ш)|(?<!\p{L})немає (?:жодн\p{L}+ )?(?:авто|машин|оголошень|варіантів)(?!\p{L})/iu;
 // Виклик відхилено ще до виконання. «Нічого не знайдено» після нього — неправда: пошуку не було.
 const NOT_RUN = /^(unknown_tool|invalid_json|invalid_arguments|search_not_asked)$/;
 
@@ -53,6 +56,16 @@ export function findProblem(text, { turn, toolCalls, firstTry }) {
       fallback: 'Не вдалося підтвердити відповідь даними оголошень. Уточніть, будь ласка, марку, модель або бюджет.',
     };
   }
+
+  // «Немає Audi A6 до 15 тисяч», а під цим текстом буде список знайдених Audi. Перепитуємо лише раз:
+  // «немає BMW X5 на механіці» може бути правдою, бо коробки серед фільтрів немає.
+  const found = turn.list?.cars.length;
+  if (firstTry && found && sentences(text).some((s) => NOTHING_FOUND.test(s) || deniesCar(s))) {
+    return {
+      code: 'denies_found',
+      message: `Останній пошук знайшов авто (${found}), система надрукує їх під твоїм текстом. Не кажи, що їх немає. Якщо вони не відповідають проханню (місто, коробка), скажи, чим саме.`,
+    };
+  }
   return null;
 }
 
@@ -69,8 +82,6 @@ const isRequest = (sentence) => isQuestion(sentence) || REQUEST.test(sentence);
 // «другий продається у Львові». Про останнє перепитуємо лише раз: марку можна назвати й без фактів («можу показати BMW»).
 function claimWithoutTool(text, userText, checkCars) {
   const deniesField = (s) => DENIAL.test(s) && FIELD.test(`${userText} ${s}`); // «А яка там коробка?» — «В оголошенні не вказано»
-  const isBrand = (word) => isKnownBrand(brandKey(word));
-  const deniesCar = (s) => [...s.matchAll(NO_CAR)].some(([, word]) => isBrand(word));
   const aboutCar = (s) => deniesCar(s) || (checkCars && (namesPosition(s) || s.split(/[^\p{L}-]+/u).some(isBrand)));
   return sentences(text).find((s) => SEARCH_CLAIM.test(s) || deniesField(s) || (!isRequest(s) && aboutCar(s)));
 }
